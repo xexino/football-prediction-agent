@@ -936,7 +936,8 @@ def test_overdue_fallback_is_not_a_fixture_source():
     from fil.catalog import BY_CODE
     from fil.collect import OVERDUE_TSDB_LEAGUE
 
-    for code in ("ITA2", "ENG3", "ENG4", "SCO1"):  # football-data.co.uk leagues: fixture discovery stays off
+    assert OVERDUE_TSDB_LEAGUE["ENG5"] == "4590"
+    for code in ("ITA2", "ENG3", "ENG4", "SCO1", "ENG5"):  # football-data.co.uk leagues: fixture discovery stays off
         assert "tsdb" not in BY_CODE[code]["sources"], code
     assert {"UEL", "UECL"} <= set(OVERDUE_TSDB_LEAGUE)  # TheSportsDB-only UEFA comps: discovery exists already
     from fil.jobs import _steps_results
