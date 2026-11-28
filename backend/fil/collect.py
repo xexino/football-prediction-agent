@@ -291,7 +291,10 @@ def _store_standings(fd_code: str, rows: list[dict], season: str, ts) -> int:
 OVERDUE_TSDB_LEAGUE = {"ITA2": "4394", "ENG3": "4396", "ENG4": "4397", "SCO1": "4330",
                        # UEFA club competitions (council cycle 2026-11-27 00:50): TheSportsDB is their only result source
                        # and its past-events list returns ~1 result per round, so 6 of 6 games of 26 Nov never resolved
-                       "UEL": BY_CODE["UEL"]["sources"]["tsdb"], "UECL": BY_CODE["UECL"]["sources"]["tsdb"]}
+                       "UEL": BY_CODE["UEL"]["sources"]["tsdb"], "UECL": BY_CODE["UECL"]["sources"]["tsdb"],
+                       # National League (council cycle 2026-11-28 18:50): open bets of both engines waited days for
+                       # football-data.co.uk; TheSportsDB league 4590 ("English National League") had the FT score
+                       "ENG5": "4590"}
 OVERDUE_MAX_CALLS = 8  # day lists + per-fixture searches together, per run
 DAY_LIST_TTL = 12 * 3600
 SEARCH_TTL = 3 * 3600

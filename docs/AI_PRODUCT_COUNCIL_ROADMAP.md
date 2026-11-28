@@ -205,3 +205,4 @@ Earlier items keep their IDs; the council IDs reference them, so no duplicate is
 | 2026-11-28 00:50 cycle: Engine B small-sample guard, − sign in %, stake/return on open bets, Engine A bets on match pages | IMPLEMENTED | UI agent |
 | 2026-11-28 06:50 cycle | NO CHANGE | Quiet window: all green, overdue = normal football-data.co.uk lag |
 | 2026-11-28 12:50 cycle: live health false alarm during goalless games (poller reply now counts as fresh) | IMPLEMENTED | Skeptic: use the live poller's own reply, not provider last_success (masked by results runs) |
+| 2026-11-28 18:50 cycle: National League (ENG5) added to the overdue fallback | IMPLEMENTED | Open bets of both engines waited days for football-data.co.uk |
