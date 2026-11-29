@@ -209,3 +209,4 @@ Earlier items keep their IDs; the council IDs reference them, so no duplicate is
 | 2026-11-29 00:50 cycle | NO CHANGE | Fallback settlements web-verified (22/22); quiet |
 | 2026-11-29 06:50 cycle | NO CHANGE | STALE = Friday fd_uk-only leagues awaiting the source (no bets affected); fallback extension planned if it persists past Mon 12:00 |
 | 2026-11-29 12:50 cycle | NO CHANGE | STALE confirmed source-side: football-data.co.uk files end 22 Nov |
+| 2026-11-29 18:50 cycle | NO CHANGE | Hoffenheim U2.5 lost; fd_uk still silent (Mon 12:00 trigger stands) |
