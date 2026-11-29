@@ -208,3 +208,4 @@ Earlier items keep their IDs; the council IDs reference them, so no duplicate is
 | 2026-11-28 18:50 cycle: National League (ENG5) added to the overdue fallback | IMPLEMENTED | Open bets of both engines waited days for football-data.co.uk |
 | 2026-11-29 00:50 cycle | NO CHANGE | Fallback settlements web-verified (22/22); quiet |
 | 2026-11-29 06:50 cycle | NO CHANGE | STALE = Friday fd_uk-only leagues awaiting the source (no bets affected); fallback extension planned if it persists past Mon 12:00 |
+| 2026-11-29 12:50 cycle | NO CHANGE | STALE confirmed source-side: football-data.co.uk files end 22 Nov |
