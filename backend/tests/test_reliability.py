@@ -937,6 +937,7 @@ def test_overdue_fallback_is_not_a_fixture_source():
     from fil.collect import OVERDUE_TSDB_LEAGUE
 
     assert OVERDUE_TSDB_LEAGUE["ENG5"] == "4590"
+    assert {"BEL1": "4338", "GER2": "4399", "TUR1": "4339", "DEN1": "4340", "POL1": "4422"}.items() <= OVERDUE_TSDB_LEAGUE.items()
     for code in ("ITA2", "ENG3", "ENG4", "SCO1", "ENG5"):  # football-data.co.uk leagues: fixture discovery stays off
         assert "tsdb" not in BY_CODE[code]["sources"], code
     assert {"UEL", "UECL"} <= set(OVERDUE_TSDB_LEAGUE)  # TheSportsDB-only UEFA comps: discovery exists already
@@ -1503,3 +1504,62 @@ def test_live_is_fresh_when_the_poller_answered_but_no_score_changed(db, monkeyp
                      summary={"results": {"eb_live": {"providers": {"football_data_org": {"matches": 3}}}}}))
     lv = health.compute(include_db_check=False)["components"]["live"]
     assert lv["state"] == "HEALTHY" and lv["last_poll"]                                         # 0-0 games: fine
+
+
+
+def test_search_name_hint_changes_only_the_query():
+    from fil.collect import names_match, search_name
+    from fil.teamnames import normalize
+
+    assert search_name("St. Gilloise") == "Union Saint-Gilloise" and search_name("Bradford") == "Bradford"
+    # the event TheSportsDB returns still has to pass the strict name rule against our stored name
+    assert names_match(normalize("Union Saint-Gilloise"), normalize("St. Gilloise"))
+
+
+def test_overdue_fallback_prioritises_engine_b_bets_too(db, monkeypatch):
+    import sqlite3
+
+    from fil import collect
+    from fil.db import Competition, Fixture, Team, session_scope
+    from fil.timeutil import utcnow
+    from sqlalchemy import select
+
+    ko = utcnow().replace(minute=0, second=0, microsecond=0) - timedelta(hours=5)
+    with session_scope() as s:
+        comp = s.scalar(select(Competition).where(Competition.code == "BEL1"))
+        ids = {}
+        for key, hn, an, k in (("other", "Club Brugge", "Anderlecht", ko - timedelta(days=1)), ("bet", "St. Gilloise", "Gent", ko)):
+            h, a = Team(name=hn, country="Belgium"), Team(name=an, country="Belgium")
+            s.add_all([h, a]); s.flush()
+            f = Fixture(competition_id=comp.id, season="2026", home_team_id=h.id, away_team_id=a.id, kickoff_utc=k,
+                        match_date=k.strftime("%Y-%m-%d"), neutral=False, status="scheduled",
+                        first_seen_source="football_data_uk", external_ids={})
+            s.add(f); s.flush()
+            ids[key] = f.id
+    con = sqlite3.connect(db); con.execute("PRAGMA foreign_keys=OFF")
+    cols = [r for r in con.execute("PRAGMA table_info(eb_bets)") if r[3] and r[1] != "id"]
+    vals = {}
+    for _, name, typ, *_ in cols:
+        vals[name] = (ids["bet"] if name == "fixture_id" else "pending" if name == "status"
+                      else (ko - timedelta(hours=20)).isoformat(sep=" ") if "DATE" in typ.upper() or name.endswith("_at") or name.endswith("_utc")
+                      else 1 if typ.upper() in ("INTEGER", "FLOAT", "REAL") or name in ("stake", "price") else "x")
+    con.execute(f"INSERT INTO eb_bets ({','.join(vals)}) VALUES ({','.join('?' * len(vals))})", list(vals.values()))
+    con.commit(); con.close()
+    calls = []
+    day = ko.strftime("%Y-%m-%d")
+
+    def fake(endpoint, params, ttl=None):
+        calls.append((endpoint, params.get("e")))
+        tsdb.last_from_cache = False
+        if endpoint == "searchevents.php" and params["e"] == "Union_Saint-Gilloise":
+            return ([_ev(home="Union Saint-Gilloise", away="Gent", hg="3", ag="1", league="4338", day=day)], "u", utcnow())
+        return ([], "u", utcnow())
+
+    tsdb = collect.provider("thesportsdb")
+    monkeypatch.setattr(tsdb, "_events", fake)
+    monkeypatch.setattr(collect, "provider", lambda k: tsdb)
+    collect.collect_overdue_results()
+    assert calls[0] == ("searchevents.php", "Union_Saint-Gilloise")   # Engine B's open bet is asked first, by hint
+    with session_scope() as s:
+        f = s.get(Fixture, ids["bet"])
+        assert (f.status, f.home_goals, f.away_goals) == ("finished", 3, 1)

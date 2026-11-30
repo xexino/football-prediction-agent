@@ -210,3 +210,4 @@ Earlier items keep their IDs; the council IDs reference them, so no duplicate is
 | 2026-11-29 06:50 cycle | NO CHANGE | STALE = Friday fd_uk-only leagues awaiting the source (no bets affected); fallback extension planned if it persists past Mon 12:00 |
 | 2026-11-29 12:50 cycle | NO CHANGE | STALE confirmed source-side: football-data.co.uk files end 22 Nov |
 | 2026-11-29 18:50 cycle | NO CHANGE | Hoffenheim U2.5 lost; fd_uk still silent (Mon 12:00 trigger stands) |
+| 2026-11-30 00:50 cycle: fallback for BEL1/GER2/TUR1/DEN1/POL1, Engine B bets prioritised, search-name hints | IMPLEMENTED | football-data.co.uk silent 3 days; an Engine B bet was waiting |
