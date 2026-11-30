@@ -294,7 +294,10 @@ OVERDUE_TSDB_LEAGUE = {"ITA2": "4394", "ENG3": "4396", "ENG4": "4397", "SCO1": "
                        "UEL": BY_CODE["UEL"]["sources"]["tsdb"], "UECL": BY_CODE["UECL"]["sources"]["tsdb"],
                        # National League (council cycle 2026-11-28 18:50): open bets of both engines waited days for
                        # football-data.co.uk; TheSportsDB league 4590 ("English National League") had the FT score
-                       "ENG5": "4590"}
+                       "ENG5": "4590",
+                       # football-data.co.uk silent for 3 days (council cycle 2026-11-30 00:50): an open Engine B bet
+                       # (Union SG–Gent) and 23 predicted fixtures waited; ids verified against TheSportsDB events
+                       "BEL1": "4338", "GER2": "4399", "TUR1": "4339", "DEN1": "4340", "POL1": "4422"}
 OVERDUE_MAX_CALLS = 8  # day lists + per-fixture searches together, per run
 DAY_LIST_TTL = 12 * 3600
 SEARCH_TTL = 3 * 3600
@@ -306,6 +309,18 @@ FINAL_STATUSES = {"FT", "Match Finished"}  # explicit full time only: never a st
 # football-data.co.uk abbreviations vs TheSportsDB full names; used ONLY by the fallback matcher (changing
 # teamnames.normalize would desynchronise the stored TeamAlias.alias_norm rows)
 _EXPAND = {"weds": "wednesday", "rvs": "rovers", "peterboro": "peterborough", "wand": "wanderers"}
+
+
+# TheSportsDB's event search only matches the START of "Home vs Away", so a home team whose football-data.co.uk name
+# is not a prefix of TheSportsDB's needs its search name here. Only the QUERY changes; matching stays strict
+# (names_match + league id + date + FT). Add an entry only after checking the TheSportsDB event name.
+SEARCH_NAME_HINTS = {
+    "St. Gilloise": "Union Saint-Gilloise",   # BEL1; council cycle 2026-11-30 00:50 (open Engine B bet)
+}
+
+
+def search_name(name: str) -> str:
+    return SEARCH_NAME_HINTS.get(name, name)
 
 
 def names_match(a: str, b: str) -> bool:
@@ -382,8 +397,13 @@ def collect_overdue_results(now: datetime | None = None) -> dict:
                 | (Fixture.home_team_id == f.away_team_id) | (Fixture.away_team_id == f.home_team_id)).limit(1)) is not None
 
         fx = [f for f in fx if not _twin_finished(f)]
-        bet_fx = set(s.scalars(select(VirtualBet.fixture_id).where(
-            VirtualBet.fixture_id.in_([f.id for f in fx] or [-1]), VirtualBet.status == "pending")))
+        from .db import EBBet
+
+        ids = [f.id for f in fx] or [-1]
+        # open bets of BOTH engines go first (council cycle 2026-11-30 00:50: an Engine B bet was not prioritised
+        # and stayed unsettled behind 41 other overdue fixtures)
+        bet_fx = (set(s.scalars(select(VirtualBet.fixture_id).where(VirtualBet.fixture_id.in_(ids), VirtualBet.status == "pending")))
+                  | set(s.scalars(select(EBBet.fixture_id).where(EBBet.fixture_id.in_(ids), EBBet.status == "pending"))))
         team_ids = {t for f in fx for t in (f.home_team_id, f.away_team_id)}
         names: dict[int, set] = {t: set() for t in team_ids}
         canonical: dict[int, str] = {}
@@ -447,7 +467,7 @@ def collect_overdue_results(now: datetime | None = None) -> dict:
         return events, ts
 
     def search(code: str, day: str, fx: dict) -> bool:
-        res = ask("searchevents.php", {"e": fx["home_query"].replace(" ", "_"), "d": day}, SEARCH_TTL)
+        res = ask("searchevents.php", {"e": search_name(fx["home_query"]).replace(" ", "_"), "d": day}, SEARCH_TTL)
         if res is None:
             return False
         record(overdue_events_to_results(res[0], OVERDUE_TSDB_LEAGUE[code], [fx]), res[1])
