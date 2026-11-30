@@ -297,7 +297,11 @@ OVERDUE_TSDB_LEAGUE = {"ITA2": "4394", "ENG3": "4396", "ENG4": "4397", "SCO1": "
                        "ENG5": "4590",
                        # football-data.co.uk silent for 3 days (council cycle 2026-11-30 00:50): an open Engine B bet
                        # (Union SG–Gent) and 23 predicted fixtures waited; ids verified against TheSportsDB events
-                       "BEL1": "4338", "GER2": "4399", "TUR1": "4339", "DEN1": "4340", "POL1": "4422"}
+                       "BEL1": "4338", "GER2": "4399", "TUR1": "4339", "DEN1": "4340", "POL1": "4422",
+                       # verified 2026-11-30 06:50 against real overdue matches (Leganés 0-0 Sabadell, Grazer AK 2-3
+                       # Altach, Grasshoppers 2-1 Basel, Degerfors 0-2 Örgryte, Bodø/Glimt 6-0 KFUM). ROU1/GRE1 NOT
+                       # added: name searches hit lower-division namesakes, so their ids are still unverified
+                       "ESP2": "4400", "AUT1": "4621", "SUI1": "4675", "SWE1": "4347", "NOR1": "4358"}
 OVERDUE_MAX_CALLS = 8  # day lists + per-fixture searches together, per run
 DAY_LIST_TTL = 12 * 3600
 SEARCH_TTL = 3 * 3600
