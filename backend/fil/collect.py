@@ -287,7 +287,8 @@ def _store_standings(fd_code: str, rows: list[dict], season: str, ts) -> int:
 # Leagues whose only result source is football-data.co.uk, which publishes them 2-3 days late (council cycle
 # 2026-11-26 00:50: the Engine A bet on Cremonese–Avellino stayed open for days). Deliberately NOT a catalog
 # `tsdb` source: that would also switch on fixture discovery (more 429s, more chances of duplicate fixtures).
-# ENG5 and JPN1 have no usable free fallback and stay on football-data.co.uk's timing.
+# Leagues in knockout rounds (USA1 MLS Cup, MEX1 Liguilla, ARG1 playoffs) are deliberately left out: Fixture has no
+# stage, and a crowd-edited "FT" after extra time would settle on a 120-minute score (skeptic, cycle 2026-11-30 12:50).
 OVERDUE_TSDB_LEAGUE = {"ITA2": "4394", "ENG3": "4396", "ENG4": "4397", "SCO1": "4330",
                        # UEFA club competitions (council cycle 2026-11-27 00:50): TheSportsDB is their only result source
                        # and its past-events list returns ~1 result per round, so 6 of 6 games of 26 Nov never resolved
@@ -301,7 +302,10 @@ OVERDUE_TSDB_LEAGUE = {"ITA2": "4394", "ENG3": "4396", "ENG4": "4397", "SCO1": "
                        # verified 2026-11-30 06:50 against real overdue matches (Leganés 0-0 Sabadell, Grazer AK 2-3
                        # Altach, Grasshoppers 2-1 Basel, Degerfors 0-2 Örgryte, Bodø/Glimt 6-0 KFUM). ROU1/GRE1 NOT
                        # added: name searches hit lower-division namesakes, so their ids are still unverified
-                       "ESP2": "4400", "AUT1": "4621", "SUI1": "4675", "SWE1": "4347", "NOR1": "4358"}
+                       "ESP2": "4400", "AUT1": "4621", "SUI1": "4675", "SWE1": "4347", "NOR1": "4358",
+                       # verified 2026-11-30 12:50 by league name on eventspastleague (Japanese J1 League, Romanian
+                       # Liga I): league games only, no extra time
+                       "JPN1": "4633", "ROU1": "4691"}
 OVERDUE_MAX_CALLS = 8  # day lists + per-fixture searches together, per run
 DAY_LIST_TTL = 12 * 3600
 SEARCH_TTL = 3 * 3600

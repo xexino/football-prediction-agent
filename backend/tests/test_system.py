@@ -459,3 +459,29 @@ def test_merge_duplicates_with_identical_result_on_both(db):
         fx = s.scalars(select(Fixture)).one()
         assert fx.status == "finished" and not fx.result_conflict
         assert len(s.scalars(select(ResultObservation)).all()) == 2
+
+
+def test_conflict_after_engine_b_settlement_is_logged_loudly(db, monkeypatch):
+    """Sources disagreeing after an Engine B bet settled: settlement kept (immutable) but an ERROR is logged."""
+    import sqlite3
+
+    import fil.ingest
+
+    ko = utcnow() - timedelta(days=1)
+    ingest_records([rec(ko=ko, status="finished", hg=1, ag=0)], "football_data_uk")
+    with session_scope() as s:
+        fid = s.scalars(select(Fixture)).one().id
+    con = sqlite3.connect(db); con.execute("PRAGMA foreign_keys=OFF")
+    cols = [r for r in con.execute("PRAGMA table_info(eb_bets)") if r[3] and r[1] != "id"]
+    vals = {}
+    for _, name, typ, *_ in cols:
+        vals[name] = (fid if name == "fixture_id" else "won" if name == "status"
+                      else ko.isoformat(sep=" ") if "DATE" in typ.upper() or name.endswith(("_at", "_utc"))
+                      else 1 if typ.upper() in ("INTEGER", "FLOAT", "REAL") else "x")
+    con.execute(f"INSERT INTO eb_bets ({','.join(vals)}) VALUES ({','.join('?' * len(vals))})", list(vals.values()))
+    con.commit(); con.close()
+    logged = []
+    monkeypatch.setattr(fil.ingest, "log", lambda level, comp, msg: logged.append((level, msg)))
+    ingest_records([rec(ko=ko, status="finished", hg=2, ag=0)], "thesportsdb")
+    errors = [m for lvl, m in logged if lvl == "ERROR"]
+    assert errors and "Engine B" in errors[0] and "immutable" in errors[0]

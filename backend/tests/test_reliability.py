@@ -939,7 +939,10 @@ def test_overdue_fallback_is_not_a_fixture_source():
     assert OVERDUE_TSDB_LEAGUE["ENG5"] == "4590"
     assert {"BEL1": "4338", "GER2": "4399", "TUR1": "4339", "DEN1": "4340", "POL1": "4422",
             "ESP2": "4400", "AUT1": "4621", "SUI1": "4675", "SWE1": "4347", "NOR1": "4358"}.items() <= OVERDUE_TSDB_LEAGUE.items()
-    assert "ROU1" not in OVERDUE_TSDB_LEAGUE and "GRE1" not in OVERDUE_TSDB_LEAGUE   # ids not verified
+    assert {"JPN1": "4633", "ROU1": "4691"}.items() <= OVERDUE_TSDB_LEAGUE.items()
+    assert "GRE1" not in OVERDUE_TSDB_LEAGUE   # id not verified (football-data.co.uk covers it anyway)
+    for code in ("USA1", "MEX1", "ARG1"):      # knockout rounds: an "FT" after extra time could settle wrongly
+        assert code not in OVERDUE_TSDB_LEAGUE, code
     for code in ("ITA2", "ENG3", "ENG4", "SCO1", "ENG5"):  # football-data.co.uk leagues: fixture discovery stays off
         assert "tsdb" not in BY_CODE[code]["sources"], code
     assert {"UEL", "UECL"} <= set(OVERDUE_TSDB_LEAGUE)  # TheSportsDB-only UEFA comps: discovery exists already
