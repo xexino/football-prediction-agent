@@ -282,33 +282,88 @@ def ingest_records(records: list[MatchRecord], source: str) -> dict:
         return dict(ing.stats)
 
 
+# which source owns a fixture when two sources created one each: lower rank wins. football-data.org owns the
+# competitions it covers (UCL...) over TheSportsDB (council cycle 2026-12-01 00:50: UCL twins were never merged)
+SOURCE_RANK = {"football_data_uk": 0, "intl_results": 0, "football_data_org": 1}
+NAME_TWIN_WINDOW = timedelta(minutes=15)
+_TWIN_STOPWORDS = {"fc", "cf", "sc", "ac", "afc", "fk", "sk", "cd", "ud", "sv", "as", "ss", "us", "rc", "sl", "de",
+                   "la", "el", "the", "club", "real", "sporting", "athletic", "atletico", "city", "united", "inter",
+                   "dynamo", "dinamo", "olympique", "red", "star", "young", "boys", "borussia", "royal", "racing"}
+
+
+def _rank(source: str) -> int:
+    return SOURCE_RANK.get(source, 2)
+
+
+NAME_TWIN_COMPS = {"UCL", "UEL", "UECL"}  # cups only: domestic rounds share kick-offs (6-10 games at 15:00)
+
+
+def _sig(name: str) -> list[str]:
+    return [t for t in name.split() if t not in _TWIN_STOPWORDS and not t.isdigit()]
+
+
+def names_exact_word(a: str, b: str) -> bool:
+    return bool({t for t in _sig(a) if len(t) >= 3} & set(_sig(b)))
+
+
+def names_twin(a: str, b: str) -> bool:
+    """Two normalised team names that plausibly name the same club: a shared significant word ("aek" in
+    "pae aek" / "aek athens") or the same first four letters ("barca" / "barcelona"). Stop-words such as "real"
+    never count. Used only with an exact kick-off, the same competition, BOTH teams and a single candidate."""
+    ta, tb = _sig(a), _sig(b)
+    return any((x == y and len(x) >= 3) or (len(x) >= 4 and len(y) >= 4 and x[:4] == y[:4]) for x in ta for y in tb)
+
+
 def merge_duplicates() -> int:
     """Merge fixtures created by a secondary source that duplicate a primary-source fixture
     (same competition, same slot for one team, kickoff within ±36h). Only fixtures without
     predictions, bets or odds are merged, so no audit record is touched."""
-    from .db import Prediction, TeamAlias, VirtualBet
+    from .db import EBBet, EBPrediction, Prediction, Team, TeamAlias, VirtualBet
     from .teamnames import normalize
 
     merged = 0
     with session_scope() as s:
         dups = s.scalars(select(Fixture).where(Fixture.first_seen_source.not_in(PRIMARY_SOURCES))).all()
+        gone: set[int] = set()
         for d in dups:
-            if (s.scalar(select(Prediction.id).where(Prediction.fixture_id == d.id).limit(1)) or
-                    s.scalar(select(VirtualBet.id).where(VirtualBet.fixture_id == d.id).limit(1)) or
-                    s.scalar(select(OddsObservation.id).where(OddsObservation.fixture_id == d.id).limit(1))):
+            if d.id in gone:
+                continue
+            if any(s.scalar(select(m.id).where(m.fixture_id == d.id).limit(1))
+                   for m in (Prediction, VirtualBet, OddsObservation, EBPrediction, EBBet)):
+                continue  # audit records hang on it: never merged away
+            better = [src for src in (*PRIMARY_SOURCES, *SOURCE_RANK) if _rank(src) < _rank(d.first_seen_source)]
+            if not better:
                 continue
             cands = s.scalars(select(Fixture).where(
                 Fixture.competition_id == d.competition_id, Fixture.id != d.id,
-                Fixture.first_seen_source.in_(PRIMARY_SOURCES),
+                Fixture.first_seen_source.in_(better),
                 Fixture.kickoff_utc.between(d.kickoff_utc - DUP_WINDOW, d.kickoff_utc + DUP_WINDOW),
                 ((Fixture.home_team_id == d.home_team_id) | (Fixture.away_team_id == d.away_team_id)))).all()
+            if not cands and s.get(Competition, d.competition_id).code in NAME_TWIN_COMPS:
+                # no team id in common (both names unknown to each other), European cups only: same kick-off, BOTH
+                # names alike, at least one side sharing an exact word, the candidate not already linked to another
+                # event of d's source, and no differing scores (skeptic, council cycle 2026-12-01 00:50)
+                dh, da = (normalize(s.get(Team, t).name) for t in (d.home_team_id, d.away_team_id))
+                d_ext = (d.external_ids or {}).get(d.first_seen_source)
+                cands = []
+                for c in s.scalars(select(Fixture).where(
+                        Fixture.competition_id == d.competition_id, Fixture.id != d.id,
+                        Fixture.first_seen_source.in_(better),
+                        Fixture.kickoff_utc.between(d.kickoff_utc - NAME_TWIN_WINDOW, d.kickoff_utc + NAME_TWIN_WINDOW))).all():
+                    ch, ca = (normalize(s.get(Team, t).name) for t in (c.home_team_id, c.away_team_id))
+                    linked = (c.external_ids or {}).get(d.first_seen_source)
+                    if not (names_twin(dh, ch) and names_twin(da, ca) and (names_exact_word(dh, ch) or names_exact_word(da, ca))):
+                        continue
+                    if linked is not None and linked != d_ext:
+                        continue
+                    if None not in (d.home_goals, c.home_goals) and (d.home_goals, d.away_goals) != (c.home_goals, c.away_goals):
+                        continue
+                    cands.append(c)
             if len(cands) != 1:
                 continue
             p = cands[0]
             for wrong, right in ((d.home_team_id, p.home_team_id), (d.away_team_id, p.away_team_id)):
                 if wrong != right:
-                    from .db import Team
-
                     t = s.get(Team, wrong)
                     with s.no_autoflush:
                         s.query(TeamAlias).filter(TeamAlias.team_id == wrong, TeamAlias.source == d.first_seen_source).delete()
@@ -333,6 +388,7 @@ def merge_duplicates() -> int:
             s.flush()  # observations moved/removed before the fixture row goes
             s.delete(d)
             s.flush()
+            gone.add(d.id)
             reconcile(s, p)
             merged += 1
     if merged:

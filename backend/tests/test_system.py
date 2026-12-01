@@ -485,3 +485,105 @@ def test_conflict_after_engine_b_settlement_is_logged_loudly(db, monkeypatch):
     ingest_records([rec(ko=ko, status="finished", hg=2, ag=0)], "thesportsdb")
     errors = [m for lvl, m in logged if lvl == "ERROR"]
     assert errors and "Engine B" in errors[0] and "immutable" in errors[0]
+
+
+def _ucl_fixture(s, home, away, ko, source, hg=None, ag=None):
+    """A UCL fixture as a given source created it (own Team rows unless the name already exists)."""
+    from fil.db import Competition
+
+    comp = s.scalars(select(Competition).where(Competition.code == "UCL")).one()
+    ids = []
+    for name in (home, away):
+        t = s.scalars(select(Team).where(Team.name == name)).first()
+        if t is None:
+            t = Team(name=name, country="Europe")
+            s.add(t)
+            s.flush()
+        ids.append(t.id)
+    f = Fixture(competition_id=comp.id, home_team_id=ids[0], away_team_id=ids[1], kickoff_utc=ko,
+                match_date=ko.strftime("%Y-%m-%d"), first_seen_source=source,
+                status="finished" if hg is not None else "scheduled", home_goals=hg, away_goals=ag)
+    s.add(f)
+    s.flush()
+    if hg is not None:
+        s.add(ResultObservation(fixture_id=f.id, source=source, status="finished", home_goals=hg, away_goals=ag))
+    return f.id
+
+
+def test_merge_thesportsdb_twin_of_football_data_org_fixture(db):
+    """Council 2026-12-01 00:50: UCL twins (Villarreal–Sabah FK / Villarreal–Sabah Baku) were never merged because
+    football-data.org fixtures did not count as the better source."""
+    from fil.ingest import merge_duplicates
+
+    ko = (utcnow() + timedelta(days=7)).replace(microsecond=0)
+    with session_scope() as s:
+        keep = _ucl_fixture(s, "Villarreal", "Sabah FK", ko, "football_data_org")
+        _ucl_fixture(s, "Villarreal", "Sabah Baku", ko, "thesportsdb")
+    assert merge_duplicates() == 1
+    with session_scope() as s:
+        assert [f.id for f in s.scalars(select(Fixture)).all()] == [keep]
+
+
+def test_merge_twin_without_shared_team_by_names_and_exact_kickoff(db):
+    """Como–AEK Athens (TheSportsDB) duplicated Como 1907–PAE AEK (football-data.org) with no team id in common:
+    the same match counted twice in the history."""
+    from fil.ingest import merge_duplicates
+
+    ko = (utcnow() - timedelta(days=6)).replace(microsecond=0)
+    with session_scope() as s:
+        keep = _ucl_fixture(s, "Como 1907", "PAE AEK", ko, "football_data_org", 1, 0)
+        _ucl_fixture(s, "Como", "AEK Athens", ko, "thesportsdb", 1, 0)
+        keep2 = _ucl_fixture(s, "Sabah FK", "Barça", ko + timedelta(days=1), "football_data_org", 1, 4)
+        _ucl_fixture(s, "Sabah Baku", "Barcelona", ko + timedelta(days=1), "thesportsdb")
+    assert merge_duplicates() == 2
+    with session_scope() as s:
+        fx = s.scalars(select(Fixture).order_by(Fixture.id)).all()
+        assert [f.id for f in fx] == [keep, keep2]
+        assert all(f.status == "finished" and not f.result_conflict for f in fx)
+
+
+def test_no_merge_of_different_matches_at_the_same_kickoff(db):
+    from fil.ingest import merge_duplicates
+
+    ko = (utcnow() - timedelta(days=6)).replace(microsecond=0)
+    with session_scope() as s:
+        _ucl_fixture(s, "Real Madrid", "PSV", ko, "football_data_org", 5, 1)
+        _ucl_fixture(s, "Real Betis", "Celtic", ko, "thesportsdb", 2, 0)       # "real" alone is not a match
+        _ucl_fixture(s, "Arsenal", "Dortmund", ko, "football_data_org", 1, 1)
+        _ucl_fixture(s, "Arsenal Tula", "Rostov", ko, "thesportsdb", 0, 0)     # only one side resembles
+    assert merge_duplicates() == 0
+
+
+def test_football_data_org_fixture_never_merged_into_thesportsdb(db):
+    from fil.ingest import merge_duplicates
+
+    ko = (utcnow() + timedelta(days=7)).replace(microsecond=0)
+    with session_scope() as s:
+        tsdb = _ucl_fixture(s, "Villarreal", "Sabah Baku", ko, "thesportsdb")
+        _ucl_fixture(s, "Villarreal", "Sabah FK", ko, "football_data_org")
+    assert merge_duplicates() == 1
+    with session_scope() as s:
+        assert tsdb not in [f.id for f in s.scalars(select(Fixture)).all()]
+
+
+def test_name_twin_guards(db):
+    """Skeptic cases: look-alike clubs on both sides (prefix only), a candidate already linked to another
+    TheSportsDB event, differing scores, and a domestic league are never merged by names."""
+    from fil.db import Competition
+    from fil.ingest import merge_duplicates
+
+    ko = (utcnow() - timedelta(days=6)).replace(microsecond=0)
+    with session_scope() as s:
+        _ucl_fixture(s, "Bayern", "Celta", ko, "football_data_org", 2, 0)
+        _ucl_fixture(s, "Bayer Leverkusen", "Celtic", ko, "thesportsdb", 2, 0)        # prefixes only
+        p = _ucl_fixture(s, "Como 1907", "PAE AEK", ko + timedelta(days=1), "football_data_org")
+        s.get(Fixture, p).external_ids = {"thesportsdb": "999"}                       # already linked elsewhere
+        _ucl_fixture(s, "Como", "AEK Athens", ko + timedelta(days=1), "thesportsdb")
+        _ucl_fixture(s, "Sabah FK", "Barça", ko + timedelta(days=2), "football_data_org", 1, 4)
+        _ucl_fixture(s, "Sabah Baku", "Barcelona", ko + timedelta(days=2), "thesportsdb", 2, 4)   # scores differ
+        f = _ucl_fixture(s, "Union Berlin", "Bochum", ko, "thesportsdb")
+        s.get(Fixture, f).competition_id = s.scalars(select(Competition).where(Competition.code == "GER1")).one().id
+        g = _ucl_fixture(s, "Union", "Bochum VfL", ko, "football_data_uk")
+        s.get(Fixture, g).competition_id = s.get(Fixture, f).competition_id
+        s.get(Fixture, f).home_team_id = s.scalars(select(Team).where(Team.name == "Union Berlin")).one().id
+    assert merge_duplicates() == 0
