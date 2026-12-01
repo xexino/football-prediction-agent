@@ -214,3 +214,4 @@ Earlier items keep their IDs; the council IDs reference them, so no duplicate is
 | 2026-11-30 06:50 cycle: fallback for ESP2/AUT1/SUI1/SWE1/NOR1 (ROU1/GRE1 ids unverified, not added) | IMPLEMENTED | 37 overdue in those leagues; dry-run 23 results, no new fixtures/teams/aliases |
 | 2026-11-30 12:50 cycle: fallback for JPN1/ROU1; Engine B bets in the post-settlement conflict alarm; USA1/MEX1/ARG1 deferred (knockout rounds) | IMPLEMENTED | fd_uk resumed; TSDB agrees 122/122 with fd_uk |
 | 2026-11-30 18:50 cycle | NO CHANGE | fallback stalls on accented names (15 fixtures, no bets); fd_uk weekly extra-league files due Tue 1 Dec |
+| 2026-12-01 00:50 cycle: merge TheSportsDB twins of football-data.org fixtures (UCL), Engine B records protected | IMPLEMENTED | 4 UCL duplicates (2 double-counted, 1 future); dry-run merged exactly those |
