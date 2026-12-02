@@ -221,3 +221,4 @@ Earlier items keep their IDs; the council IDs reference them, so no duplicate is
 | 2026-12-02 00:50 cycle: summary/export survive a result conflict | IMPLEMENTED | 2 autopilot failures at 23:43/23:47 (Coventry–Ipswich conflict); re-evaluation on score change DEFERRED |
 | 2026-12-02 06:50 cycle | NO CHANGE | PR #56 verified (daily job clean); quiet night |
 | 2026-12-02 12:50 cycle: Engine A re-scored on corrected results; Engine B stale evaluations reported | IMPLEMENTED | fd.org premature finals (3 cases, 0 bets affected); settlement grace = NEXT TASK |
+| 2026-12-02 18:50 cycle: settlement waits for a trustworthy result (2 sources + 60 min, post-match source, or 6 h unchanged) | IMPLEMENTED | fd.org premature finals; skeptic CHANGE applied; display label = NEXT TASK |

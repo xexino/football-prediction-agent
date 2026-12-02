@@ -274,6 +274,48 @@ def reconcile(s: Session, fx: Fixture) -> None:
                 break
 
 
+# Settlement waits until a result is trustworthy (council cycle 2026-12-02 18:50): football-data.org published
+# premature "finished" scores that it corrected 20 min - 2 h 40 later (2-3 -> 2-2, 1-2 -> 1-1, 3-0 -> 2-0), and a
+# settlement is final. This changes WHEN a bet settles, never which bets exist, stakes or prices.
+SETTLE_GRACE = timedelta(hours=6)          # single live source: score unchanged this long (Porto took 2 h 40)
+CONFIRM_FLOOR = timedelta(minutes=60)      # two agreeing sources: earliest final at least this old (skeptic)
+POST_MATCH_SOURCES = {"football_data_uk"}  # publishes finished-match files a day+ later, never a live score
+
+
+def result_settleable(s: Session, fx: Fixture, now) -> tuple[bool, str]:
+    """(True, why) when a bet on `fx` may settle: the only source publishes post-match files; or two sources agree and
+    the first final report is CONFIRM_FLOOR old; or the current score has been reported unchanged for SETTLE_GRACE.
+    Known limit: observations are unique per (source, score), so a provider flipping back to an earlier score is
+    not re-recorded."""
+    if fx.status != "finished" or fx.home_goals is None or fx.away_goals is None or fx.result_conflict:
+        return False, "no verified result"
+    sources = [x for x in (fx.result_source or "").split(" (")[0].split(",") if x]
+    if sources and set(sources) <= POST_MATCH_SOURCES:
+        return True, "post-match data source"
+    obs = s.scalars(select(ResultObservation).where(ResultObservation.fixture_id == fx.id)
+                    .order_by(ResultObservation.retrieved_at)).all()
+    aet = [o for o in obs if o.status == "finished_aet"]
+    finals = aet or [o for o in obs if o.status == "finished"]  # extra time: only the 90-minute reports count
+    if not finals:  # a result without any recorded report (should not happen): never pending forever
+        if now - fx.kickoff_utc >= SETTLE_GRACE:
+            return True, "no source report recorded; kick-off long past"
+        return False, "waiting"
+    first_final = min(o.retrieved_at for o in finals if o.retrieved_at is not None) if finals else None
+    if len(sources) >= 2 and first_final is not None and now - first_final >= CONFIRM_FLOOR:
+        return True, "confirmed by two sources"
+    since = None
+    for o in finals:
+        if o.home_goals is None or o.away_goals is None:
+            continue
+        if (o.home_goals, o.away_goals) == (fx.home_goals, fx.away_goals):
+            since = since or o.retrieved_at
+        else:
+            since = None  # a different final score reported later than the current one restarts the clock
+    if since is not None and now - since >= SETTLE_GRACE:
+        return True, f"single source, unchanged for {SETTLE_GRACE}"
+    return False, "single source, waiting for confirmation"
+
+
 def ingest_records(records: list[MatchRecord], source: str) -> dict:
     with session_scope() as s:
         ing = Ingestor(s, source)

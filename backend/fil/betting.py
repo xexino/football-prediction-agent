@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from .config import settings
 from .db import BankrollTransaction, Fixture, OddsObservation, Settlement, VirtualBet, log, session_scope
 from .models.markets import settle
+from .ingest import result_settleable
 from .timeutil import utcnow
 
 POSTPONE_VOID_HOURS = 48
@@ -99,6 +100,11 @@ def settle_pending() -> dict:
                 out["still_pending"] += 1
                 continue
             if fx.status == "finished" and fx.home_goals is not None:
+                ok, _why = result_settleable(s, fx, now)
+                if not ok:  # single live-source score: wait for confirmation (settlements are final)
+                    out["still_pending"] += 1
+                    out["awaiting_confirmation"] = out.get("awaiting_confirmation", 0) + 1
+                    continue
                 outcome, payout, rule = settle(bet.market, bet.selection, bet.line, bet.price, bet.stake,
                                                fx.home_goals, fx.away_goals)
                 src = fx.result_source or "unknown"
