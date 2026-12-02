@@ -1,4 +1,5 @@
 """Engine B (AI Match Insights) tests + Engine A regression protection."""
+import math
 import json
 import sqlite3
 from datetime import datetime, timedelta
@@ -364,3 +365,28 @@ def betting_risk():
     from fil.engine_b.betting import RISK
 
     return RISK
+
+
+def test_engine_b_stale_evaluation_reported_once_never_rewritten(db):
+    """Engine B evaluations are write-once (one per prediction): a score corrected after the evaluation is reported
+    with one WARNING and the evaluation is kept (council cycle 2026-12-02 12:50)."""
+    from fil.db import EBEvaluation, Fixture, SystemLog
+    from fil.engine_b import pipeline as pb
+
+    fid = _league_with_upcoming(db)
+    pb._CACHE.clear()
+    pb.predict_upcoming()
+    with session_scope() as s:
+        f = s.get(Fixture, fid)
+        f.status, f.home_goals, f.away_goals = "finished", 1, 1
+    assert pb.evaluate() == {"evaluated": 1, "stale": 0}
+    with session_scope() as s:
+        before = s.scalars(select(EBEvaluation)).one().metrics
+        s.get(Fixture, fid).home_goals = 2
+    assert pb.evaluate() == {"evaluated": 0, "stale": 1}
+    assert pb.evaluate() == {"evaluated": 0, "stale": 1}
+    with session_scope() as s:
+        assert s.scalars(select(EBEvaluation)).one().metrics == before
+        warns = s.scalars(select(SystemLog).where(SystemLog.level == "WARNING",
+                                                  SystemLog.message.like("Engine B evaluation of prediction%"))).all()
+        assert len(warns) == 1

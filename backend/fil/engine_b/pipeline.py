@@ -10,7 +10,7 @@ import numpy as np
 from sqlalchemy import func, select
 
 from ..db import (Competition, EBEvaluation, EBModelVersion, EBPrediction, EBValidationRun, Fixture, MatchStats,
-                  OddsObservation, Prediction, StandingSnapshot, Team, log, session_scope)
+                  OddsObservation, Prediction, StandingSnapshot, SystemLog, Team, log, session_scope)
 from ..models.markets import devig
 from ..timeutil import utcnow
 from . import betting
@@ -219,16 +219,15 @@ def predict_upcoming(horizon_days: int = 7) -> dict:
 
 def evaluate() -> dict:
     """Score original (revision 0) Engine B predictions once the verified result exists."""
-    n = 0
+    n = stale = 0
     with session_scope() as s:
-        done = set(s.scalars(select(EBEvaluation.prediction_id)))
+        done = {e.prediction_id: e.metrics for e in s.scalars(select(EBEvaluation).order_by(EBEvaluation.id))}  # latest wins
         rows = s.execute(select(EBPrediction, Fixture).join(Fixture, Fixture.id == EBPrediction.fixture_id).where(
-            EBPrediction.revision == 0, Fixture.status == "finished", Fixture.home_goals.is_not(None))).all()
+            EBPrediction.revision == 0, Fixture.status == "finished", Fixture.home_goals.is_not(None),
+            Fixture.away_goals.is_not(None))).all()
         stats = {m.fixture_id: m for m in s.scalars(select(MatchStats).where(MatchStats.source == "football_data_uk",
                                                                             MatchStats.fixture_id.in_([f.id for _, f in rows])))}
         for p, f in rows:
-            if p.id in done:
-                continue
             hg, ag = f.home_goals, f.away_goals
             res = "home" if hg > ag else "draw" if hg == ag else "away"
             x = p.markets["1X2"]
@@ -244,6 +243,19 @@ def evaluate() -> dict:
                     lo, hi = p.markets[metric]["interval_80"]
                     m[f"{attr}_abs_err"] = abs(p.markets[metric]["expected"]["total"] - actual)
                     m[f"{attr}_in_80"] = lo <= actual <= hi
-            s.add(EBEvaluation(prediction_id=p.id, metrics=_clean(m)))
-            n += 1
-    return {"evaluated": n}
+            m = _clean(m)
+            prev = done.get(p.id)
+            if prev is None:
+                s.add(EBEvaluation(prediction_id=p.id, metrics=m))
+                n += 1
+            elif not all(abs(float(prev.get(k, float("nan"))) - float(m[k])) < 1e-6 for k in _SCORE_KEYS if k in m):
+                # Engine B evaluations are write-once (immutable, one per prediction): a score corrected after the
+                # evaluation is reported loudly, once, never rewritten (council cycle 2026-12-02 12:50)
+                tag = f"Engine B evaluation of prediction {p.id} is stale"
+                if not s.scalar(select(SystemLog.id).where(SystemLog.message.like(f"{tag}%")).limit(1)):
+                    log("WARNING", "engine_b", f"{tag}: fixture {f.id} result is now {hg}-{ag} (evaluation kept)")
+                stale += 1
+    return {"evaluated": n, "stale": stale}
+
+
+_SCORE_KEYS = ("logloss_1x2", "logloss_ou25", "logloss_btts", "goals_abs_err")

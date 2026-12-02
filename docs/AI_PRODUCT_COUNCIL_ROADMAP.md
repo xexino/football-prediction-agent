@@ -220,3 +220,4 @@ Earlier items keep their IDs; the council IDs reference them, so no duplicate is
 | 2026-12-01 18:50 cycle | NO CHANGE | fd_uk weekly refresh 15:41: results HEALTHY, overdue 0; accent fallback deferred (not needed) |
 | 2026-12-02 00:50 cycle: summary/export survive a result conflict | IMPLEMENTED | 2 autopilot failures at 23:43/23:47 (Coventry–Ipswich conflict); re-evaluation on score change DEFERRED |
 | 2026-12-02 06:50 cycle | NO CHANGE | PR #56 verified (daily job clean); quiet night |
+| 2026-12-02 12:50 cycle: Engine A re-scored on corrected results; Engine B stale evaluations reported | IMPLEMENTED | fd.org premature finals (3 cases, 0 bets affected); settlement grace = NEXT TASK |
