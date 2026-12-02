@@ -311,3 +311,110 @@ def test_evaluation_follows_a_corrected_score(db, monkeypatch):
         p = s.scalars(select(Prediction).where(Prediction.fixture_id == fid, Prediction.revision == 0)).one()
         assert p.eval_logloss == round(-math.log(max(p.probs["1X2"]["home"], 1e-9)), 5)
     assert pipeline.evaluate_predictions() == {"evaluated": 0, "re_evaluated": 0}   # idempotent
+
+
+def _clock(monkeypatch, t):
+    import fil.betting
+    import fil.engine_b.betting
+
+    monkeypatch.setattr(fil.betting, "utcnow", lambda: t)
+    monkeypatch.setattr(fil.engine_b.betting, "utcnow", lambda: t)
+
+
+def _obs(fid, source, hg, ag, at, status="finished"):
+    from fil.db import ResultObservation
+    from fil.ingest import reconcile
+
+    with session_scope() as s:
+        s.add(ResultObservation(fixture_id=fid, source=source, status=status, home_goals=hg, away_goals=ag, retrieved_at=at))
+        s.flush()
+        reconcile(s, s.get(Fixture, fid))
+
+
+def test_premature_live_source_final_is_not_settled(db, monkeypatch):
+    """Council 2026-12-02 18:50: football-data.org said 'finished' 2-3, then corrected to 2-2 twenty minutes later.
+    A single live-source score settles only after standing unchanged for SETTLE_GRACE; a correction restarts it."""
+    from fil.betting import settle_pending
+    from fil.db import VirtualBet
+
+    fid, ids = _force_bet(db)
+    with session_scope() as s:
+        ko = s.get(Fixture, fid).kickoff_utc
+    t = ko + timedelta(hours=2)
+    _obs(fid, "football_data_org", 2, 3, t)
+    _clock(monkeypatch, t + timedelta(minutes=5))
+    assert settle_pending()["settled"] == 0                                   # premature final: wait
+    _obs(fid, "football_data_org", 2, 2, t + timedelta(minutes=20))           # the provider corrects itself
+    _clock(monkeypatch, t + timedelta(hours=6, minutes=19))
+    assert settle_pending()["settled"] == 0                                   # 2-2 only 5 h 59 old
+    _clock(monkeypatch, t + timedelta(hours=6, minutes=20))                   # exactly SETTLE_GRACE
+    assert settle_pending()["settled"] == len(ids)
+    with session_scope() as s:
+        from fil.db import Settlement
+        assert {(x.home_goals, x.away_goals) for x in s.scalars(select(Settlement))} == {(2, 2)}
+        assert all(b.status != "pending" for b in s.scalars(select(VirtualBet)))
+
+
+def test_two_agreeing_sources_or_post_match_source_settle_at_once(db, monkeypatch):
+    from fil.betting import settle_pending
+
+    fid, ids = _force_bet(db)
+    with session_scope() as s:
+        ko = s.get(Fixture, fid).kickoff_utc
+    t = ko + timedelta(hours=2)
+    _obs(fid, "football_data_org", 1, 0, t)
+    _obs(fid, "thesportsdb", 1, 0, t + timedelta(minutes=1))
+    _clock(monkeypatch, t + timedelta(minutes=30))
+    assert settle_pending()["settled"] == 0                                   # two feeds may copy one early score
+    _clock(monkeypatch, t + timedelta(minutes=60))
+    assert settle_pending()["settled"] == len(ids)                            # confirmed by two sources, 1 h old
+    from fil.ingest import result_settleable
+    with session_scope() as s:
+        f = s.get(Fixture, fid)
+        f.result_source = "football_data_uk"
+        assert result_settleable(s, f, t)[0]                                   # post-match file: no wait
+
+
+def test_engine_b_waits_for_confirmation_too(db, monkeypatch):
+    from fil.engine_b.betting import settle_pending as settle_b
+    from fil.ingest import result_settleable
+
+    fid, _ = _force_bet(db)
+    with session_scope() as s:
+        ko = s.get(Fixture, fid).kickoff_utc
+    t = ko + timedelta(hours=2)
+    _obs(fid, "thesportsdb", 0, 0, t)
+    with session_scope() as s:
+        assert not result_settleable(s, s.get(Fixture, fid), t + timedelta(hours=5))[0]
+        assert result_settleable(s, s.get(Fixture, fid), t + timedelta(hours=6))[0]
+    _clock(monkeypatch, t + timedelta(hours=1))
+    assert settle_b()["settled"] == 0                                         # no EB bet here: path runs cleanly
+
+
+def test_settleable_extra_time_and_missing_reports(db):
+    """AET: only the 90-minute report counts (another source's 120-minute score is ignored); a finished fixture with
+    no recorded report still settles once kick-off is SETTLE_GRACE in the past."""
+    from fil.ingest import result_settleable
+
+    fid, _ = _force_bet(db)
+    with session_scope() as s:
+        ko = s.get(Fixture, fid).kickoff_utc
+    t = ko + timedelta(hours=2, minutes=30)
+    _obs(fid, "football_data_org", 1, 1, t, status="finished_aet")
+    _obs(fid, "thesportsdb", 2, 1, t + timedelta(minutes=5))                 # includes extra time
+    with session_scope() as s:
+        f = s.get(Fixture, fid)
+        assert (f.home_goals, f.away_goals) == (1, 1) and not f.result_conflict
+        assert not result_settleable(s, f, t + timedelta(hours=5))[0]
+        assert result_settleable(s, f, t + timedelta(hours=6))[0]
+    with session_scope() as s:  # a finished fixture without any recorded report
+        from fil.db import Competition, Team
+        comp = s.scalars(select(Competition).where(Competition.code == "ENG1")).one()
+        h, a = Team(name="Lonely H", country="England"), Team(name="Lonely A", country="England")
+        s.add_all([h, a]); s.flush()
+        bare = Fixture(competition_id=comp.id, home_team_id=h.id, away_team_id=a.id, kickoff_utc=ko,
+                       match_date=ko.strftime("%Y-%m-%d"), first_seen_source="football_data_org", status="finished",
+                       home_goals=0, away_goals=0, result_source="football_data_org")
+        s.add(bare); s.flush()
+        assert not result_settleable(s, bare, ko + timedelta(hours=5))[0]
+        assert result_settleable(s, bare, ko + timedelta(hours=6))[0]

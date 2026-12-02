@@ -12,6 +12,7 @@ from sqlalchemy import func, select
 
 from ..db import EBBankrollTransaction, EBBet, EBSettlement, Fixture, OddsObservation, log, session_scope
 from ..models.markets import devig, settle
+from ..ingest import result_settleable
 from ..timeutil import utcnow
 
 
@@ -156,6 +157,11 @@ def settle_pending() -> dict:
                 out["pending"] += 1
                 continue
             if fx.status == "finished" and fx.home_goals is not None:
+                ok, _why = result_settleable(s, fx, now)
+                if not ok:  # single live-source score: wait for confirmation (settlements are final)
+                    out["pending"] += 1
+                    out["awaiting_confirmation"] = out.get("awaiting_confirmation", 0) + 1
+                    continue
                 outcome, payout, rule = settle(b.market, b.selection, b.line, b.price, b.stake, fx.home_goals, fx.away_goals)
                 src = fx.result_source or "?"
             elif (fx.status in ("postponed", "cancelled", "abandoned") or fx.kickoff_utc > b.kickoff_utc + timedelta(hours=48)) \
