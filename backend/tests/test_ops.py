@@ -285,3 +285,29 @@ def test_summary_survives_result_conflict_after_evaluation(db, monkeypatch, tmp_
 
     daily_report()
     cli.export_static(tmp_path / "site")  # the whole dashboard export must survive a conflict too
+
+
+def test_evaluation_follows_a_corrected_score(db, monkeypatch):
+    """A prediction scored on a single-source 1-1 that later becomes a verified 2-1 is re-scored (evaluation columns
+    only; the prediction itself is immutable). Council cycle 2026-12-02 12:50."""
+    import math
+
+    from fil import pipeline
+    from fil.db import Prediction
+    from tests.test_system import after_kickoff
+
+    fid, _ = _force_bet(db)
+    with session_scope() as s:
+        ko = s.get(Fixture, fid).kickoff_utc
+    after_kickoff(monkeypatch, ko)
+    ingest_records([rec("Team 0", "Team 1", ko, status="finished", hg=1, ag=1)], "thesportsdb")
+    pipeline.evaluate_predictions()
+    ingest_records([rec("Team 0", "Team 1", ko, status="finished", hg=2, ag=1)], "football_data_uk")   # conflict
+    assert pipeline.evaluate_predictions()["evaluated"] == 0          # nothing re-scored while withheld
+    ingest_records([rec("Team 0", "Team 1", ko, status="finished", hg=2, ag=1)], "thesportsdb")       # corrected
+    out = pipeline.evaluate_predictions()
+    assert out["re_evaluated"] == 1
+    with session_scope() as s:
+        p = s.scalars(select(Prediction).where(Prediction.fixture_id == fid, Prediction.revision == 0)).one()
+        assert p.eval_logloss == round(-math.log(max(p.probs["1X2"]["home"], 1e-9)), 5)
+    assert pipeline.evaluate_predictions() == {"evaluated": 0, "re_evaluated": 0}   # idempotent

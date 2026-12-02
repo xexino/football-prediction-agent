@@ -264,18 +264,27 @@ def _explain(pred, q, conf, assessments, chosen) -> str:
 
 
 def evaluate_predictions() -> dict:
-    """Score finished fixtures' ORIGINAL predictions (revision 0) — evaluation columns only."""
-    n = 0
+    """Score finished fixtures' ORIGINAL predictions (revision 0) — evaluation columns only. An evaluated prediction
+    whose verified score later changed (e.g. a single-source score corrected by a second source) is re-scored;
+    the prediction itself is immutable (council cycle 2026-12-02 12:50)."""
+    n = re = 0
     with session_scope() as s:
         rows = s.execute(select(Prediction, Fixture).join(Fixture, Fixture.id == Prediction.fixture_id).where(
-            Prediction.evaluated.is_(False), Prediction.revision == 0, Fixture.status == "finished",
-            Fixture.home_goals.is_not(None))).all()
+            Prediction.revision == 0, Fixture.status == "finished", Fixture.home_goals.is_not(None),
+            Fixture.away_goals.is_not(None))).all()
         for p, fx in rows:
             res = "home" if fx.home_goals > fx.away_goals else "draw" if fx.home_goals == fx.away_goals else "away"
             pr = p.probs["1X2"]
-            p.eval_brier = round(sum((pr[k] - (1.0 if k == res else 0.0)) ** 2 for k in pr), 5)
-            p.eval_logloss = round(-math.log(max(pr[res], 1e-9)), 5)
-            p.eval_correct = max(pr, key=pr.get) == res
+            vals = (round(sum((pr[k] - (1.0 if k == res else 0.0)) ** 2 for k in pr), 5),
+                    round(-math.log(max(pr[res], 1e-9)), 5), max(pr, key=pr.get) == res)
+            if p.evaluated and (p.eval_brier, p.eval_logloss, p.eval_correct) == vals:
+                continue
+            if p.evaluated:
+                re += 1
+                log("INFO", "evaluate", f"prediction {p.id} re-scored: fixture {fx.id} result is now "
+                                        f"{fx.home_goals}-{fx.away_goals}")
+            else:
+                n += 1
+            p.eval_brier, p.eval_logloss, p.eval_correct = vals
             p.evaluated = True
-            n += 1
-    return {"evaluated": n}
+    return {"evaluated": n, "re_evaluated": re}

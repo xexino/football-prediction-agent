@@ -130,8 +130,8 @@ def insight_detail(fixture_id: int):
         live = s.scalars(select(EBLiveSnapshot).where(EBLiveSnapshot.fixture_id == f.id).order_by(EBLiveSnapshot.id)).all()
         events = s.scalars(select(EBLiveEvent).where(EBLiveEvent.fixture_id == f.id).order_by(EBLiveEvent.minute)).all()
         bets = s.scalars(select(EBBet).where(EBBet.fixture_id == f.id)).all()
-        evals = {e.prediction_id: e.metrics for e in s.scalars(select(EBEvaluation).where(
-            EBEvaluation.prediction_id.in_([p.id for p in preds])))}
+        evals = {e.prediction_id: e.metrics for e in s.scalars(select(EBEvaluation).where(  # latest row wins
+            EBEvaluation.prediction_id.in_([p.id for p in preds])).order_by(EBEvaluation.id))}
         latest = preds[-1] if preds else None
         mv = s.get(EBModelVersion, latest.model_version_id) if latest else None
         return {
@@ -181,9 +181,9 @@ def performance():
         fx = {f.id: f for f in s.scalars(select(Fixture).where(Fixture.id.in_([b.fixture_id for b in bets])))}
         mvs = {m.id: f"{m.name} {m.version}" for m in s.scalars(select(EBModelVersion))}
         group = lambda key: {k: _perf(v) for k, v in _groupby(bets, key).items()}  # noqa: E731
-        evals = s.execute(select(EBEvaluation, EBPrediction).join(EBPrediction, EBPrediction.id == EBEvaluation.prediction_id)).all()
+        latest_eval = {e.prediction_id: e for e in s.scalars(select(EBEvaluation).order_by(EBEvaluation.id))}
         ev = defaultdict(list)
-        for e, p in evals:
+        for e in latest_eval.values():  # one (the latest) evaluation per prediction: a corrected score never counts twice
             for k, v in e.metrics.items():
                 ev[k].append(float(v))
         vr = s.scalars(select(EBValidationRun).order_by(EBValidationRun.id.desc())).first()
