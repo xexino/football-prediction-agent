@@ -260,3 +260,28 @@ def test_full_lifecycle_to_dashboard_export(db, tmp_path, monkeypatch):
     for f in (site / "data").glob("*.json"):
         txt = f.read_text()
         assert "FIL_ADMIN_TOKEN" not in txt and "apiKey=" not in txt  # no secrets in exports
+
+
+def test_summary_survives_result_conflict_after_evaluation(db, monkeypatch, tmp_path):
+    """Council 2026-12-02 00:50: Coventry–Ipswich was evaluated on a single-source 1-0, then a second source said 2-0;
+    the conflict withheld the score and summary() (daily report + dashboard export) crashed on None > None."""
+    from fil import pipeline
+    from fil.stats import summary
+    from tests.test_system import after_kickoff
+
+    fid, _ = _force_bet(db)
+    with session_scope() as s:
+        ko = s.get(Fixture, fid).kickoff_utc
+    after_kickoff(monkeypatch, ko)
+    ingest_records([rec("Team 0", "Team 1", ko, status="finished", hg=1, ag=0)], "thesportsdb")
+    assert pipeline.evaluate_predictions()["evaluated"] == 1
+    ingest_records([rec("Team 0", "Team 1", ko, status="finished", hg=2, ag=0)], "football_data_uk")
+    with session_scope() as s:
+        assert s.get(Fixture, fid).result_conflict
+    sm = summary()  # must not raise
+    assert sm["prediction_metrics"]["evaluated"] == 0  # no verified score: left out until the sources agree
+    from fil import cli
+    from fil.reports import daily_report
+
+    daily_report()
+    cli.export_static(tmp_path / "site")  # the whole dashboard export must survive a conflict too

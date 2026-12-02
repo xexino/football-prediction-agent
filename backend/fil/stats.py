@@ -79,8 +79,11 @@ def summary() -> dict:
             dd = max(dd, peak - cum)
             curve.append({"t": iso(b["settled_at"]), "cum_profit": round(cum, 2), "bankroll": round(start + cum, 2)})
         p = perf(bets)
+        # only fixtures with a verified score: a later source conflict withholds the score (status "unknown") of a
+        # match evaluated earlier (council cycle 2026-12-02 00:50: the daily report and export crashed on it)
         rows = s.execute(select(Prediction, Fixture).join(Fixture, Fixture.id == Prediction.fixture_id).where(
-            Prediction.evaluated.is_(True), Prediction.revision == 0)).all()
+            Prediction.evaluated.is_(True), Prediction.revision == 0, Fixture.status == "finished",
+            Fixture.home_goals.is_not(None), Fixture.away_goals.is_not(None))).all()
         preds = [p for p, _ in rows]
         cal = calibration_from_predictions([(p.probs["1X2"], "home" if f.home_goals > f.away_goals else
                                              "draw" if f.home_goals == f.away_goals else "away") for p, f in rows])

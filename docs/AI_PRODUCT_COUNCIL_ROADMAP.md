@@ -218,3 +218,4 @@ Earlier items keep their IDs; the council IDs reference them, so no duplicate is
 | 2026-12-01 06:50 cycle | NO CHANGE | merge verified in production; waiting for fd_uk weekly refresh |
 | 2026-12-01 12:50 cycle | NO CHANGE | odds feed back (12:42); Engine A bet #5 Burton–Wigan placed within rules |
 | 2026-12-01 18:50 cycle | NO CHANGE | fd_uk weekly refresh 15:41: results HEALTHY, overdue 0; accent fallback deferred (not needed) |
+| 2026-12-02 00:50 cycle: summary/export survive a result conflict | IMPLEMENTED | 2 autopilot failures at 23:43/23:47 (Coventry–Ipswich conflict); re-evaluation on score change DEFERRED |
