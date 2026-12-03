@@ -19,6 +19,7 @@ from .config import settings
 from .db import (BacktestRun, Competition, DataSource, Fixture, JobRun, MatchStats, ModelVersion, OddsObservation,
                  Prediction, Report, Settlement, SystemLog, Team, TeamNews, ValueAssessment, VirtualBet, init_db,
                  session_scope)
+from .ingest import awaiting_confirmation
 from .jobs import JOBS, run_job
 from .models.markets import SETTLEMENT_RULES, devig
 from .providers.footballdata_uk import BOOKMAKER_LABELS
@@ -120,8 +121,8 @@ def _va_dict(v: ValueAssessment) -> dict:
             "ev": v.ev, "ev_conservative": v.ev_conservative, "qualifies": v.qualifies, "reject_reasons": v.reject_reasons}
 
 
-def _bet_dict(b: VirtualBet, f: Fixture, teams, comps, st: Settlement | None = None) -> dict:
-    return {"id": b.id, "fixture": _fixture_dict(f, teams, comps), "prediction_id": b.prediction_id,
+def _bet_dict(b: VirtualBet, f: Fixture, teams, comps, st: Settlement | None = None, s=None) -> dict:
+    return {"awaiting_confirmation": None if s is None else awaiting_confirmation(s, b.status, f, utcnow()),"id": b.id, "fixture": _fixture_dict(f, teams, comps), "prediction_id": b.prediction_id,
             "market": b.market, "selection": b.selection, "line": b.line, "price": b.price, "bookmaker": b.bookmaker,
             "bookmaker_label": BOOKMAKER_LABELS.get(b.bookmaker, b.bookmaker), "stake": b.stake,
             "potential_return": b.potential_return, "model_prob": b.model_prob, "ev": b.ev,
@@ -348,7 +349,7 @@ def bets(status: str | None = None, competition: str | None = None, market: str 
         tx_times = [t.created_at for t in all_tx]
         out = []
         for b, f in s.execute(q.order_by(VirtualBet.created_at.desc())).all():
-            d = _bet_dict(b, f, teams, comps, sts.get(b.id))
+            d = _bet_dict(b, f, teams, comps, sts.get(b.id), s)
             st = stake_tx.get(b.id)
             d["bankroll_before"] = round(st.balance_after + b.stake, 2) if st else None
             d["bankroll_after_stake"] = st.balance_after if st else None

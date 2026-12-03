@@ -418,3 +418,53 @@ def test_settleable_extra_time_and_missing_reports(db):
         s.add(bare); s.flush()
         assert not result_settleable(s, bare, ko + timedelta(hours=5))[0]
         assert result_settleable(s, bare, ko + timedelta(hours=6))[0]
+
+
+def test_bets_export_flags_awaiting_confirmation(db, monkeypatch):
+    """Council 2026-12-03 00:50 (display only): a pending bet on a finished match whose single live-source score is
+    not yet trusted is exported with awaiting_confirmation {score, source, reason}; once settleable the flag clears."""
+    import fil.api
+    from fil.api import bets
+
+    fid, ids = _force_bet(db)
+    with session_scope() as s:
+        ko = s.get(Fixture, fid).kickoff_utc
+    t = ko + timedelta(hours=2)
+    _clock(monkeypatch, t - timedelta(hours=3))
+    monkeypatch.setattr(fil.api, "utcnow", lambda: t - timedelta(hours=3))
+    assert all(b["awaiting_confirmation"] is None for b in bets(limit=500)["items"])     # not played yet
+    _obs(fid, "football_data_org", 2, 1, t)
+    monkeypatch.setattr(fil.api, "utcnow", lambda: t + timedelta(minutes=10))
+    items = [b for b in bets(limit=500)["items"] if b["id"] in ids]
+    assert items and all(b["status"] == "pending" for b in items)
+    assert all(b["awaiting_confirmation"]["score"] == "2-1" for b in items)
+    assert all("waiting" in b["awaiting_confirmation"]["reason"] for b in items)
+    monkeypatch.setattr(fil.api, "utcnow", lambda: t + timedelta(hours=7))
+    assert all(b["awaiting_confirmation"] is None for b in bets(limit=500)["items"])     # settleable: next run settles it
+
+
+def test_engine_b_ledger_flags_awaiting_confirmation(db, monkeypatch):
+    from fil import api_b
+    from fil.db import EBBet, EBPrediction, EBModelVersion
+    from fil.engine_b.betting import ensure_bankroll
+
+    fid, _ = _force_bet(db)
+    with session_scope() as s:
+        ko = s.get(Fixture, fid).kickoff_utc
+        ensure_bankroll(s)
+        mv = EBModelVersion(name="eb-test", version="0", description="", params={}, features=[])
+        s.add(mv); s.flush()
+        p = EBPrediction(fixture_id=fid, model_version_id=mv.id, created_at=ko - timedelta(days=1), kickoff_utc=ko,
+                         data_cutoff=ko - timedelta(days=1), revision=0, markets={}, score_matrix=[], features={},
+                         confidence=60, data_quality=80, unavailable={}, report={}, inputs_hash="x")
+        s.add(p); s.flush()
+        s.add(EBBet(prediction_id=p.id, fixture_id=fid, model_version_id=mv.id, mode="prematch", market="OU25",
+                    selection="over", line=2.5, price=2.0, bookmaker="B365", stake=10.0, model_prob=0.55,
+                    market_prob=0.5, ev=0.05, reason="t", data_quality=80, created_at=ko - timedelta(days=1), kickoff_utc=ko))
+    t = ko + timedelta(hours=2)
+    _obs(fid, "thesportsdb", 1, 1, t)
+    monkeypatch.setattr(api_b, "utcnow", lambda: t + timedelta(hours=1))
+    led = api_b.performance()["ledger"]
+    assert led[0]["status"] == "pending" and led[0]["awaiting_confirmation"]["score"] == "1-1"
+    monkeypatch.setattr(api_b, "utcnow", lambda: t + timedelta(hours=6))
+    assert api_b.performance()["ledger"][0]["awaiting_confirmation"] is None

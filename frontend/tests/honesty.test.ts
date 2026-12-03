@@ -39,3 +39,11 @@ test("away AH reason shows the away line", () => {
   assert.equal(fixAhReason("VALUE: AH home +0.25 @ 2.00", "AH", "home", 0.25), "VALUE: AH home +0.25 @ 2.00");
   assert.equal(fixAhReason("VALUE: OU25 under @ 3.00", "OU25", "under", null), "VALUE: OU25 under @ 3.00");
 });
+test("a pending bet with an unconfirmed final score says so", async () => {
+  const { awaitingText } = await import("../src/lib/honesty.ts");
+  assert.equal(awaitingText(null), null);
+  assert.equal(awaitingText(undefined), null);
+  assert.equal(awaitingText({ score: "2-1", source: "football_data_org", reason: "single source, waiting for confirmation" }),
+    "final score 2-1 reported (football data org) — awaiting result confirmation before settling");
+  assert.match(awaitingText({ score: "0-0" })!, /one source/);
+});

@@ -316,6 +316,17 @@ def result_settleable(s: Session, fx: Fixture, now) -> tuple[bool, str]:
     return False, "single source, waiting for confirmation"
 
 
+def awaiting_confirmation(s: Session, status: str, fx: Fixture, now) -> dict | None:
+    """Display only: a pending bet whose match has a final score that is not yet trusted enough to settle
+    (see result_settleable). None when the bet is not in that state."""
+    if status != "pending" or fx.status != "finished" or fx.home_goals is None or fx.away_goals is None or fx.result_conflict:
+        return None
+    ok, why = result_settleable(s, fx, now)
+    if ok:
+        return None  # settles on the next run
+    return {"score": f"{fx.home_goals}-{fx.away_goals}", "source": fx.result_source, "reason": why}
+
+
 def ingest_records(records: list[MatchRecord], source: str) -> dict:
     with session_scope() as s:
         ing = Ingestor(s, source)
