@@ -1,6 +1,6 @@
 import { useApi } from "../hooks";
 import { Card, Loading, Status, eur, num, pct, romeTime, selLabel, spct } from "../ui";
-import { legacyStake } from "../lib/honesty";
+import { awaitingText, legacyStake } from "../lib/honesty";
 
 export default function BetSlip() {
   const { data, error } = useApi<any>("bets?status=pending", 60000);
@@ -21,6 +21,7 @@ export default function BetSlip() {
             <Card key={b.id} title={<>#{b.id} · {b.fixture.competition_name}</>} right={<Status s={b.status} />}>
               <div className="match" style={{ fontSize: 15 }}>{b.fixture.home} – {b.fixture.away}</div>
               <div className="muted mono" style={{ marginBottom: 10 }}>kickoff {romeTime(b.fixture.kickoff_utc)}</div>
+              {b.awaiting_confirmation && <div className="badge b-pending" style={{ whiteSpace: "normal", marginBottom: 10 }}>{awaitingText(b.awaiting_confirmation)}</div>}
               <div className="kv">
                 <span>Selection</span><span><b>{selLabel(b.market, b.selection, b.line)}</b></span>
                 <span>Odds</span><span className="mono">{num(b.price)} <span className="muted">({b.bookmaker_label})</span></span>

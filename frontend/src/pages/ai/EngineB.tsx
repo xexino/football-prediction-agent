@@ -2,7 +2,7 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 import { useApi } from "../../hooks";
 import { Card, Loading, Stat, Status, cls, eur, num, pct, romeTime, spct, tooltipStyle } from "../../ui";
 import { SubNav } from "./common";
-import { sampleNote, smallSample } from "../../lib/honesty";
+import { awaitingText, sampleNote, smallSample } from "../../lib/honesty";
 
 function Perf({ data, label }: { data: Record<string, any>; label: string }) {
   const rows = Object.entries(data || {});
@@ -57,7 +57,7 @@ export default function EngineB() {
       </div>
       <Card title="Engine B ledger (all selections, including losers)">
         {data.ledger.length ? <div className="tablewrap"><table><thead><tr><th>Placed</th><th>Match</th><th>Selection</th><th className="num">Odds</th><th className="num">EV</th><th>Status</th><th className="num">P/L</th><th>Reason</th></tr></thead>
-          <tbody>{data.ledger.map((b: any) => <tr key={b.id}><td className="mono">{romeTime(b.created_at)}</td><td className="match">{b.match}<small>{b.competition}</small></td><td>{b.market} {b.selection}</td><td className="num">{num(b.price)}</td><td className="num">{spct(b.ev)}</td><td><Status s={b.status} /></td><td className={`num ${cls(b.profit)}`}>{b.profit == null ? "—" : eur(b.profit, true)}</td><td className="muted" style={{ fontSize: 11 }}>{b.reason}</td></tr>)}</tbody></table></div>
+          <tbody>{data.ledger.map((b: any) => <tr key={b.id}><td className="mono">{romeTime(b.created_at)}</td><td className="match">{b.match}<small>{b.competition}</small></td><td>{b.market} {b.selection}</td><td className="num">{num(b.price)}</td><td className="num">{spct(b.ev)}</td><td><Status s={b.status} />{b.awaiting_confirmation && <small className="muted" style={{ display: "block" }}>{awaitingText(b.awaiting_confirmation)}</small>}</td><td className={`num ${cls(b.profit)}`}>{b.profit == null ? "—" : eur(b.profit, true)}</td><td className="muted" style={{ fontSize: 11 }}>{b.reason}</td></tr>)}</tbody></table></div>
           : <div className="nobet-hero">NO SELECTIONS YET — Engine B only bets when its rules are met.</div>}
       </Card>
       <Card title="Model versions">{data.models.map((m: any) => <p key={m.version} style={{ fontSize: 12 }}><b className="mono">{m.name} {m.version}</b> — {m.description}</p>)}</Card>

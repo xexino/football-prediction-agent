@@ -49,3 +49,12 @@ export function fixAhReason(reason: string, market?: string, selection?: string,
   const fmt = (x: number) => (x > 0 ? `+${x}` : `${x}`);
   return reason.replace(`AH away ${fmt(line)} @`, `AH away ${fmt(-line)} @`);
 }
+
+/** Display only (council 2026-12-03): a pending bet whose match already has a final score that is not yet trusted
+ *  enough to settle. Settlements are final, so a lone live-source score waits for confirmation. */
+export type AwaitingConfirmation = { score: string; source?: string | null; reason?: string } | null | undefined;
+export function awaitingText(a: AwaitingConfirmation): string | null {
+  if (!a) return null;
+  const src = a.source ? a.source.split(" (")[0].replace(/_/g, " ") : "one source";
+  return `final score ${a.score} reported (${src}) — awaiting result confirmation before settling`;
+}

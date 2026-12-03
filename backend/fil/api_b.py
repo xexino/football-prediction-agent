@@ -13,6 +13,7 @@ from .db import (ModelVersion, Competition, DataSource, EBBankrollTransaction, E
                  EBModelVersion, EBPrediction, EBSettlement, EBValidationRun, Fixture, OddsObservation, Prediction, Team,
                  session_scope)
 from .engine_b.features import MIN_HISTORY
+from .ingest import awaiting_confirmation
 from .timeutil import iso, rome, utcnow
 
 router = APIRouter()
@@ -188,6 +189,7 @@ def performance():
                 ev[k].append(float(v))
         vr = s.scalars(select(EBValidationRun).order_by(EBValidationRun.id.desc())).first()
         n_pred = s.scalar(select(func.count(EBPrediction.id)))
+        now = utcnow()
         return {
             "bankroll": {"start": txs[0].amount if txs else 100.0, "current": txs[-1].balance_after if txs else 500.0,
                          # capital = initial + top-ups (owner decision 2026-11-25: €500); open = stakes of pending bets
@@ -200,7 +202,8 @@ def performance():
             "ledger": [{"id": b.id, "created_at": iso(b.created_at), "match": f"{teams.get(fx[b.fixture_id].home_team_id)} – "
                         f"{teams.get(fx[b.fixture_id].away_team_id)}", "competition": comps[fx[b.fixture_id].competition_id].name,
                         "market": b.market, "selection": b.selection, "price": b.price, "stake": b.stake, "ev": b.ev,
-                        "status": b.status, "profit": b.profit, "clv": b.clv, "reason": b.reason, "mode": b.mode} for b in reversed(bets)],
+                        "status": b.status, "profit": b.profit, "clv": b.clv, "reason": b.reason, "mode": b.mode,
+                        "awaiting_confirmation": awaiting_confirmation(s, b.status, fx[b.fixture_id], now)} for b in reversed(bets)],
             "prediction_metrics": {k: {"mean": round(float(np.mean(v)), 4), "n": len(v)} for k, v in ev.items()},
             "predictions_total": n_pred,
             "validation": None if vr is None else vr.results, "validation_at": iso(vr.created_at) if vr else None,
