@@ -468,3 +468,43 @@ def test_engine_b_ledger_flags_awaiting_confirmation(db, monkeypatch):
     assert led[0]["status"] == "pending" and led[0]["awaiting_confirmation"]["score"] == "1-1"
     monkeypatch.setattr(api_b, "utcnow", lambda: t + timedelta(hours=6))
     assert api_b.performance()["ledger"][0]["awaiting_confirmation"] is None
+
+
+def test_engine_b_no_bet_scan_replays_unchanged_rules(db):
+    """Council 2026-12-03 06:50 (display only): the Engine B page explains NO BET — matches scanned, how many had no
+    odds / no O/U 2.5 price, how many qualified, and the best edge blocked only by the +3 % minimum."""
+    from fil import api_b
+    from fil.db import EBModelVersion, EBPrediction, OddsObservation
+
+    fid = _league_with_upcoming(db)
+    now = utcnow()
+    with session_scope() as s:
+        fx = s.get(Fixture, fid)
+        ko = fx.kickoff_utc
+        mv = EBModelVersion(name="eb-test", version="0", description="", params={}, features=[])
+        s.add(mv); s.flush()
+        o = OddsObservation(fixture_id=fid, source="football_data_uk", bookmaker="PS", kind="pre_match",
+                            retrieved_at=now - timedelta(hours=1), source_url="test", is_current=True,
+                            home=2.0, draw=3.4, away=3.8, over25=2.10, under25=1.80, content_hash="h1")
+        s.add(o); s.flush()
+
+        def pred(over, odds_ids, rev):
+            s.add(EBPrediction(fixture_id=fid, model_version_id=mv.id, created_at=now, kickoff_utc=ko,
+                               data_cutoff=now, revision=rev, markets={"OU25": {"over": over, "under": 1 - over}},
+                               score_matrix=[], features={"_odds_ids": odds_ids}, confidence=70, data_quality=80,
+                               unavailable={}, report={}, inputs_hash=f"x{rev}"))
+            s.flush()
+
+        pred(0.50, [], 0)                       # older revision, no odds: superseded by the latest
+        pred(0.60, [o.id], 1)                   # edge ≈ +4.2 % ≥ +3 %: qualifies
+        scan = api_b.no_bet_scan(s, now)
+        up = scan["upcoming"] if ko >= now else scan["recent"]
+        assert (up["matches"], up["without_odds"], up["priced"], up["qualified"]) == (1, 0, 1, 1)
+        assert up["best_clean_edge"]["selection"] == "over" and up["best_clean_edge"]["ev"] >= 0.03
+        assert scan["min_edge"] == 0.03 and scan["markets"] == ["OU25"]
+        pred(0.50, [o.id], 2)                   # model now agrees with the market: no edge, no selection
+        up = api_b.no_bet_scan(s, now)["upcoming" if ko >= now else "recent"]
+        assert up["qualified"] == 0 and up["best_clean_edge"]["ev"] < 0.03
+        pred(0.50, [], 3)                       # latest revision saw no odds
+        up = api_b.no_bet_scan(s, now)["upcoming" if ko >= now else "recent"]
+        assert (up["without_odds"], up["priced"], up["best_clean_edge"]) == (1, 0, None)

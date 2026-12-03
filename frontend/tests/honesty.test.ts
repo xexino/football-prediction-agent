@@ -47,3 +47,13 @@ test("a pending bet with an unconfirmed final score says so", async () => {
     "final score 2-1 reported (football data org) — awaiting result confirmation before settling");
   assert.match(awaitingText({ score: "0-0" })!, /one source/);
 });
+test("Engine B no-bet line explains the rule that blocked it", async () => {
+  const { noBetLine } = await import("../src/lib/honesty.ts");
+  assert.equal(noBetLine("Next 7 days", undefined, 0.03), "Next 7 days: no matches with an Engine B prediction.");
+  const w = { matches: 105, without_odds: 103, without_ou_price: 1, priced: 1, qualified: 0, with_selection: 0,
+    best_clean_edge: { ev: -0.023, selection: "under", price: 2.1, match: "Tottenham – Fulham" } };
+  assert.equal(noBetLine("Next 7 days", w, 0.03),
+    "Next 7 days: 105 matches checked, 103 without bookmaker odds yet, 1 without an over/under 2.5 price, 1 priced; " +
+    "0 cleared the +3.0% minimum edge (best: Tottenham – Fulham, under 2.5 @ 2.10, edge -2.3%).");
+  assert.match(noBetLine("Last 4 days", { ...w, qualified: 2, without_odds: 0 }, 0.03), /2 cleared the \+3\.0% minimum edge\.$/);
+});

@@ -223,3 +223,4 @@ Earlier items keep their IDs; the council IDs reference them, so no duplicate is
 | 2026-12-02 12:50 cycle: Engine A re-scored on corrected results; Engine B stale evaluations reported | IMPLEMENTED | fd.org premature finals (3 cases, 0 bets affected); settlement grace = NEXT TASK |
 | 2026-12-02 18:50 cycle: settlement waits for a trustworthy result (2 sources + 60 min, post-match source, or 6 h unchanged) | IMPLEMENTED | fd.org premature finals; skeptic CHANGE applied; display label = NEXT TASK |
 | 2026-12-03 00:50 cycle: "awaiting result confirmation" label on pending bets with an unconfirmed final score | IMPLEMENTED | display only; Engine B no-bet replay: no defect (no odds / no edge ≥ 3 %) |
+| 2026-12-03 06:50 cycle: Engine B "why so few selections" card (replay of the unchanged rules) | IMPLEMENTED | display only; replay = 5/5 real bets on 27 Nov; PR #60 label VERIFIED live |

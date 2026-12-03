@@ -58,3 +58,20 @@ export function awaitingText(a: AwaitingConfirmation): string | null {
   const src = a.source ? a.source.split(" (")[0].replace(/_/g, " ") : "one source";
   return `final score ${a.score} reported (${src}) — awaiting result confirmation before settling`;
 }
+
+/** Display only (council 2026-12-03 06:50): plain-language reason Engine B placed few or no selections, from the
+ *  backend replay of its UNCHANGED rules (performance.no_bet_scan). */
+export type ScanWindow = { matches: number; without_odds: number; without_ou_price: number; priced: number; qualified: number;
+  with_selection: number; best_clean_edge: { ev: number; selection: string; price: number; match: string } | null };
+export function noBetLine(label: string, w: ScanWindow | undefined, minEdge: number): string {
+  if (!w || !w.matches) return `${label}: no matches with an Engine B prediction.`;
+  const e = (x: number) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(1)}%`;
+  const parts = [`${label}: ${w.matches} match${w.matches === 1 ? "" : "es"} checked`];
+  if (w.without_odds) parts.push(`${w.without_odds} without bookmaker odds yet`);
+  if (w.without_ou_price) parts.push(`${w.without_ou_price} without an over/under 2.5 price`);
+  parts.push(`${w.priced} priced`);
+  let tail = `${w.qualified} cleared the ${e(minEdge)} minimum edge`;
+  if (w.best_clean_edge && !w.qualified)
+    tail += ` (best: ${w.best_clean_edge.match}, ${w.best_clean_edge.selection} 2.5 @ ${w.best_clean_edge.price.toFixed(2)}, edge ${e(w.best_clean_edge.ev)})`;
+  return `${parts.join(", ")}; ${tail}.`;
+}

@@ -173,6 +173,62 @@ def _perf(bets):
             "avg_clv": round(float(np.mean(clv)), 4) if clv else None}
 
 
+def no_bet_scan(s, now, teams=None) -> dict:
+    """{"recent": last 4 days, "upcoming": next 7 days} — see _scan."""
+    if teams is None:
+        teams = _maps(s)[0]
+    last_odds = s.scalar(select(func.max(OddsObservation.retrieved_at)).where(OddsObservation.kind == "pre_match"))
+    from .engine_b import betting
+
+    return {"recent": _scan(s, now - timedelta(days=4), now, teams), "upcoming": _scan(s, now, now + timedelta(days=7), teams),
+            "min_edge": betting.RISK.min_edge, "markets": list(betting.RISK.markets), "last_odds_at": iso(last_odds)}
+
+
+def _scan(s, start, end, teams) -> dict:
+    """Display only (council 2026-12-03 06:50): why Engine B placed few or no selections recently. Replays the
+    UNCHANGED rules (betting.candidates) on the latest prediction of every match kicking off in [start, end),
+    with the odds that prediction saw. Never places, changes or removes anything."""
+    from .engine_b import betting
+
+    latest = {}
+    for p in s.scalars(select(EBPrediction).where(EBPrediction.kickoff_utc >= start, EBPrediction.kickoff_utc < end)
+                       .order_by(EBPrediction.fixture_id, EBPrediction.revision)):
+        latest[p.fixture_id] = p
+    ids = sorted({i for p in latest.values() for i in (p.features or {}).get("_odds_ids", [])})
+    obs = {o.id: o for o in s.scalars(select(OddsObservation).where(OddsObservation.id.in_(ids)))} if ids else {}
+    fxs = {f.id: f for f in s.scalars(select(Fixture).where(Fixture.id.in_(list(latest))))} if latest else {}
+    bet_fx = set(s.scalars(select(EBBet.fixture_id).where(EBBet.fixture_id.in_(list(latest))))) if latest else set()
+    n = no_odds = no_price = qualified = 0
+    best = None
+    for fid, p in latest.items():
+        n += 1
+        snaps = {}
+        for i in (p.features or {}).get("_odds_ids", []):
+            if i in obs:
+                snaps[obs[i].bookmaker] = obs[i]
+        if not snaps:
+            no_odds += 1
+            continue
+        try:
+            cands = betting.candidates(p.markets, snaps, p.data_quality, p.confidence)
+        except (KeyError, TypeError):
+            continue
+        if all(c["price"] is None or c["market_prob"] is None for c in cands):
+            no_price += 1
+            continue
+        qualified += any(c["qualifies"] for c in cands)
+        for c in cands:
+            only_edge = all(r.startswith("edge ") for r in c["reasons"])  # blocked by nothing but the edge minimum
+            if c["ev"] is not None and only_edge and (best is None or c["ev"] > best["ev"]):
+                f = fxs[fid]
+                best = {"ev": round(float(c["ev"]), 4), "market": c["market"], "selection": c["selection"],
+                        "price": c["price"], "match": f"{teams.get(f.home_team_id)} – {teams.get(f.away_team_id)}",
+                        "kickoff_utc": iso(f.kickoff_utc)}
+    return {"matches": n, "without_odds": no_odds,
+            "without_ou_price": no_price, "priced": n - no_odds - no_price, "qualified": qualified,
+            "with_selection": len(bet_fx), "best_clean_edge": best}
+
+
 @router.get("/api/engine_b/performance")
 def performance():
     with session_scope() as s:
@@ -206,6 +262,7 @@ def performance():
                         "awaiting_confirmation": awaiting_confirmation(s, b.status, fx[b.fixture_id], now)} for b in reversed(bets)],
             "prediction_metrics": {k: {"mean": round(float(np.mean(v)), 4), "n": len(v)} for k, v in ev.items()},
             "predictions_total": n_pred,
+            "no_bet_scan": no_bet_scan(s, now, teams),
             "validation": None if vr is None else vr.results, "validation_at": iso(vr.created_at) if vr else None,
             "models": [{"name": m.name, "version": m.version, "description": m.description, "params": m.params,
                         "features": m.features, "created_at": iso(m.created_at)} for m in s.scalars(select(EBModelVersion))],
