@@ -2,7 +2,7 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 import { useApi } from "../../hooks";
 import { Card, Loading, Stat, Status, cls, eur, num, pct, romeTime, spct, tooltipStyle } from "../../ui";
 import { SubNav } from "./common";
-import { awaitingText, sampleNote, smallSample } from "../../lib/honesty";
+import { awaitingText, noBetLine, sampleNote, smallSample } from "../../lib/honesty";
 
 function Perf({ data, label }: { data: Record<string, any>; label: string }) {
   const rows = Object.entries(data || {});
@@ -30,6 +30,13 @@ export default function EngineB() {
         <Stat label="Win rate" value={smallSample(o.settled) ? "—" : pct(o.win_rate)} delta={`n = ${o.settled}`} />
         <Stat label="Predictions" value={data.predictions_total} delta="pre-match, immutable" />
       </div>
+      {data.no_bet_scan && (
+        <Card title="Why so few selections? (replay of the unchanged rules)" className="">
+          <p className="expl" style={{ maxWidth: "none" }}>{noBetLine("Next 7 days", data.no_bet_scan.upcoming, data.no_bet_scan.min_edge)}</p>
+          <p className="expl" style={{ maxWidth: "none" }}>{noBetLine("Last 4 days", data.no_bet_scan.recent, data.no_bet_scan.min_edge)}</p>
+          <p className="muted" style={{ fontSize: 11 }}>Engine B bets only {data.no_bet_scan.markets.join(", ")} with a real bookmaker price and an edge of at least {(data.no_bet_scan.min_edge * 100).toFixed(0)}%; NO BET is the normal outcome. Odds arrive about twice a week (latest {romeTime(data.no_bet_scan.last_odds_at)}).</p>
+        </Card>
+      )}
       <div className="grid g2" style={{ marginTop: 12 }}>
         <Card title="Bankroll (Engine B ledger)">{hist.length > 1 ? <ResponsiveContainer width="100%" height={200}><AreaChart data={hist}><CartesianGrid stroke="#1a2430" vertical={false} /><XAxis dataKey="t" stroke="#4f5e6d" fontSize={10} /><YAxis stroke="#4f5e6d" fontSize={10} domain={["auto", "auto"]} /><Tooltip {...tooltipStyle} /><Area isAnimationActive={false} type="stepAfter" dataKey="balance" stroke="#a78bfa" fill="#a78bfa22" /></AreaChart></ResponsiveContainer> : <div className="empty">€500 starting balance (raised from €100 on 25 Nov 2026); the curve moves as selections are placed and settled.</div>}</Card>
         <Card title="Live prediction accuracy (settled fixtures)">
