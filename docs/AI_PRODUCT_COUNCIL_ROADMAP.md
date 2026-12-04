@@ -226,3 +226,4 @@ Earlier items keep their IDs; the council IDs reference them, so no duplicate is
 | 2026-12-03 06:50 cycle: Engine B "why so few selections" card (replay of the unchanged rules) | IMPLEMENTED | display only; replay = 5/5 real bets on 27 Nov; PR #60 label VERIFIED live |
 | 2026-12-03 12:50 cycle | NO CHANGE | all green; PR #61 card VERIFIED; today odds = closing only; Morton–Ayr SCO2 overdue (no bet) watched |
 | 2026-12-03 18:50 cycle | NO CHANGE | all green; waiting for Friday pre-match odds |
+| 2026-12-04 00:50 cycle | NO CHANGE | all green; waiting for Friday pre-match odds |
