@@ -229,3 +229,4 @@ Earlier items keep their IDs; the council IDs reference them, so no duplicate is
 | 2026-12-04 00:50 cycle | NO CHANGE | all green; waiting for Friday pre-match odds |
 | 2026-12-05 06:50 cycle: show the EV the rule used (ev_rule) next to the model-only EV | IMPLEMENTED | bet #7 showed −3.6 % in green; PR #64 merged without CI (process fix); 4+4 bets from Friday odds |
 | 2026-12-05 12:50 cycle | NO CHANGE | PR #65 VERIFIED live; 8 open bets kick off from 15:00 |
+| 2026-12-05 urgent meeting: per-player match data for Raja scouting | DECIDED | Transfermarkt/SofaScore REJECTED (terms); API-Football free account approved by owner (secret API_FOOTBALL_KEY); probe first |
