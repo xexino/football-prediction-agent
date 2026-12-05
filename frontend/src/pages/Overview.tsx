@@ -3,7 +3,7 @@ import { useApi } from "../hooks";
 import { Card, Decision, Loading, ProbBar, Stat, ago, cls, eur, num, pct, romeTime, selLabel, spct, tooltipStyle } from "../ui";
 import { Link } from "react-router-dom";
 import TodayCard from "./TodayCard";
-import { sampleNote, smallSample } from "../lib/honesty";
+import { sampleNote, smallSample, ruleEv } from "../lib/honesty";
 
 export default function Overview() {
   const { data, error, updated } = useApi<any>("overview", 60000);
@@ -70,7 +70,7 @@ export default function Overview() {
             <table><thead><tr><th>Match</th><th>Selection</th><th className="num">Odds</th><th className="num">Stake</th><th className="num">Return</th><th className="num">EV</th><th>Kickoff</th></tr></thead>
               <tbody>{data.opportunities.map((o: any) => (
                 <tr key={o.id}><td className="match">{o.fixture.home} – {o.fixture.away}<small>{o.fixture.competition_name}</small></td>
-                  <td>{selLabel(o.market, o.selection, o.line)}</td><td className="num">{num(o.price)}</td><td className="num">{eur(o.stake)}</td><td className="num">{eur(o.potential_return)}</td><td className="num pos">{spct(o.ev)}</td><td className="mono">{romeTime(o.fixture.kickoff_utc)}</td></tr>))}</tbody></table>
+                  <td>{selLabel(o.market, o.selection, o.line)}</td><td className="num">{num(o.price)}</td><td className="num">{eur(o.stake)}</td><td className="num">{eur(o.potential_return)}</td><td className={`num ${(ruleEv(o).ev ?? 0) >= 0 ? "pos" : "neg"}`} title={`model-only EV ${spct(o.ev)}`}>{spct(ruleEv(o).ev)}</td><td className="mono">{romeTime(o.fixture.kickoff_utc)}</td></tr>))}</tbody></table>
           )}
         </Card>
         <Card title={`Upcoming (${data.upcoming_count} in 7 days · ${data.predicted_count} predicted)`} right={<Link to="/upcoming">all →</Link>}>
