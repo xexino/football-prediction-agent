@@ -57,3 +57,10 @@ test("Engine B no-bet line explains the rule that blocked it", async () => {
     "0 cleared the +3.0% minimum edge (best: Tottenham – Fulham, under 2.5 @ 2.10, edge -2.3%).");
   assert.match(noBetLine("Last 4 days", { ...w, qualified: 2, without_odds: 0 }, 0.03), /2 cleared the \+3\.0% minimum edge\.$/);
 });
+test("Engine A shows the EV its rule used, and flags a model-only EV below zero", async () => {
+  const { ruleEv } = await import("../src/lib/honesty.ts");
+  assert.deepEqual(ruleEv({ ev: -0.0356, ev_rule: 0.0253 }), { ev: 0.0253, modelDisagrees: true });
+  assert.deepEqual(ruleEv({ ev: 0.114, ev_rule: 0.05 }), { ev: 0.05, modelDisagrees: false });
+  assert.deepEqual(ruleEv({ ev: 0.2 }), { ev: 0.2, modelDisagrees: false });   // older export without ev_rule
+  assert.deepEqual(ruleEv({}), { ev: null, modelDisagrees: false });
+});

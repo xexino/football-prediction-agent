@@ -122,7 +122,10 @@ def _va_dict(v: ValueAssessment) -> dict:
 
 
 def _bet_dict(b: VirtualBet, f: Fixture, teams, comps, st: Settlement | None = None, s=None) -> dict:
-    return {"awaiting_confirmation": None if s is None else awaiting_confirmation(s, b.status, f, utcnow()),"id": b.id, "fixture": _fixture_dict(f, teams, comps), "prediction_id": b.prediction_id,
+    va = s.get(ValueAssessment, b.value_assessment_id) if (s is not None and b.value_assessment_id) else None
+    return {"awaiting_confirmation": None if s is None else awaiting_confirmation(s, b.status, f, utcnow()),
+            # the EV the frozen rule used (shrunk toward the de-vigged market); `ev` is the model-only EV (display, 2026-12-05)
+            "ev_rule": None if va is None else va.ev_conservative,"id": b.id, "fixture": _fixture_dict(f, teams, comps), "prediction_id": b.prediction_id,
             "market": b.market, "selection": b.selection, "line": b.line, "price": b.price, "bookmaker": b.bookmaker,
             "bookmaker_label": BOOKMAKER_LABELS.get(b.bookmaker, b.bookmaker), "stake": b.stake,
             "potential_return": b.potential_return, "model_prob": b.model_prob, "ev": b.ev,
@@ -212,7 +215,7 @@ def overview():
                           "probs_1x2": latest_pred[f.id].probs["1X2"] if f.id in latest_pred else None}
                          for f in upcoming[:12]],
             "upcoming_count": len(upcoming), "predicted_count": len(latest_pred),
-            "opportunities": [_bet_dict(b, f, teams, comps) for b, f in opps],
+            "opportunities": [_bet_dict(b, f, teams, comps, s=s) for b, f in opps],
             "model": None if mv is None else {"name": mv.name, "version": mv.version, "metrics": mv.metrics,
                                               "description": mv.description},
             "predictions_total": n_preds, "last_data_update": iso(last_data),

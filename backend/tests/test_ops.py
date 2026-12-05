@@ -508,3 +508,20 @@ def test_engine_b_no_bet_scan_replays_unchanged_rules(db):
         pred(0.50, [], 3)                       # latest revision saw no odds
         up = api_b.no_bet_scan(s, now)["upcoming" if ko >= now else "recent"]
         assert (up["without_odds"], up["priced"], up["best_clean_edge"]) == (1, 0, None)
+
+
+def test_bets_export_carries_the_rule_ev(db):
+    """Council 2026-12-05 (display only): Engine A qualifies on ValueAssessment.ev_conservative; the export carries it
+    as ev_rule next to the model-only ev (bet #7 Alloa–Cove: model -3.6 %, rule +2.5 %)."""
+    from fil.api import bets, overview
+    from fil.db import ValueAssessment
+
+    _force_bet(db)
+    items = bets(limit=500)["items"]
+    assert items
+    with session_scope() as s:
+        for b in items:
+            vb = s.get(VirtualBet, b["id"])
+            assert b["ev_rule"] == s.get(ValueAssessment, vb.value_assessment_id).ev_conservative
+            assert b["ev"] == vb.ev
+    assert all("ev_rule" in o for o in overview()["opportunities"])

@@ -75,3 +75,10 @@ export function noBetLine(label: string, w: ScanWindow | undefined, minEdge: num
     tail += ` (best: ${w.best_clean_edge.match}, ${w.best_clean_edge.selection} 2.5 @ ${w.best_clean_edge.price.toFixed(2)}, edge ${e(w.best_clean_edge.ev)})`;
   return `${parts.join(", ")}; ${tail}.`;
 }
+
+/** Display only (council 2026-12-05): Engine A qualifies a bet on the CONSERVATIVE EV (model shrunk 90 % toward the
+ *  de-vigged market), not on the model-only EV. Show the one the rule used; flag when the model alone disagrees. */
+export function ruleEv(b: { ev?: number | null; ev_rule?: number | null }): { ev: number | null; modelDisagrees: boolean } {
+  const ev = b.ev_rule ?? b.ev ?? null;
+  return { ev, modelDisagrees: b.ev_rule != null && b.ev != null && b.ev < 0 };
+}
