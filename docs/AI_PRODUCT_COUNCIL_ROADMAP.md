@@ -233,3 +233,4 @@ Earlier items keep their IDs; the council IDs reference them, so no duplicate is
 | 2026-12-05 18:50 cycle | NO CHANGE | awaiting-confirmation label VERIFIED live on B #6/#7; key for API-Football pending owner |
 | 2026-12-06 00:50 cycle | NO CHANGE | first settlement under result_settleable VERIFIED (B #7 at exactly 6 h) |
 | 2026-12-06 06:50 cycle | NO CHANGE | B #6/#8 settled after 6 h as designed |
+| 2026-12-06 12:50 cycle | NO CHANGE | all green; Sunday matches pending |
