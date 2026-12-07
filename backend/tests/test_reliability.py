@@ -1568,3 +1568,20 @@ def test_overdue_fallback_prioritises_engine_b_bets_too(db, monkeypatch):
     with session_scope() as s:
         f = s.get(Fixture, ids["bet"])
         assert (f.status, f.home_goals, f.away_goals) == ("finished", 3, 1)
+
+
+def test_hamkam_matches_hamarkameratene_only():
+    """Council 2026-12-07 00:50: football-data.co.uk 'HamKam' vs TheSportsDB 'Hamarkameratene' (NOR1) never matched,
+    so the open Engine A bet on HamKam–Sandefjord (3-3 FT on TheSportsDB) stayed unsettled."""
+    from fil.collect import names_match, overdue_events_to_results, search_name
+    from fil.teamnames import normalize
+
+    assert search_name("HamKam") == "Hamarkameratene"
+    assert names_match(normalize("Hamarkameratene"), normalize("HamKam"))
+    assert not names_match(normalize("Hamarkameratene"), normalize("Sandefjord"))
+    ev = [{"idLeague": "4358", "strStatus": "FT", "intHomeScore": "3", "intAwayScore": "3", "dateEvent": "2026-12-06",
+           "strHomeTeam": "Hamarkameratene", "strAwayTeam": "Sandefjord"}]
+    fx = [{"id": 1, "date": "2026-12-06", "home_names": {normalize("HamKam")}, "away_names": {normalize("Sandefjord")}}]
+    assert overdue_events_to_results(ev, "4358", fx) == [(1, 3, 3)]
+    fx[0]["away_names"] = {normalize("Start")}                       # both teams must still match
+    assert overdue_events_to_results(ev, "4358", fx) == []
