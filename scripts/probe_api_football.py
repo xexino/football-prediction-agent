@@ -63,7 +63,7 @@ def main():
         return 0
     seasons = [s["year"] for s in botola["seasons"]]
     for season in [int(os.environ.get("PROBE_SEASON", "2023"))]:
-        fx = get("fixtures", team=raja, season=season, status="FT")
+        fx = get("fixtures", team=raja, season=season, league=200, status="FT")
         done = (fx or {}).get("response", [])
         print(f"season {season}: Raja finished fixtures visible = {len(done)}")
         if not done:
