@@ -236,3 +236,4 @@ Earlier items keep their IDs; the council IDs reference them, so no duplicate is
 | 2026-12-06 12:50 cycle | NO CHANGE | all green; Sunday matches pending |
 | 2026-12-06 18:50 cycle | NO CHANGE | A #8 1-1 waiting (single source); Sunday results arriving |
 | 2026-12-07 00:50 cycle: NOR1 "HamKam" = TheSportsDB "Hamarkameratene" (fallback matcher) | IMPLEMENTED | open Engine A bet #6 (3-3, draw) never matched |
+| 2026-12-07 06:50 cycle | NO CHANGE | PR #73 VERIFIED (HamKam 3-3 recorded at 01:02) |
