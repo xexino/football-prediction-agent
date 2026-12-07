@@ -3,7 +3,7 @@ name: probe-api-football
 on:
   push:
     branches: [claude/bold-brown-zuga7m]
-    paths: [scripts/probe_api_football_leagues.py, .github/workflows/probe-api-football.yml]
+    paths: [scripts/probe_api_football_current.py, .github/workflows/probe-api-football.yml]
 permissions:
   contents: read
 jobs:
@@ -18,4 +18,4 @@ jobs:
       - name: Probe league coverage
         env:
           API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
-        run: python scripts/probe_api_football_leagues.py
+        run: python scripts/probe_api_football_current.py
