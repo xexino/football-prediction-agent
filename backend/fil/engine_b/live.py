@@ -116,6 +116,9 @@ class APIFootballLive(LiveProvider):
     capabilities = {"score": True, "status": True, "minute": True, "events": True, "statistics": True, "lineups": True,
                     "label": "LIVE (provider minute + events); statistics for covered fixtures"}
     max_stat_calls = 3
+    # the free quota (100/day) is shared with the daily collector (fil/apif_collect.py): statistics calls stop once
+    # fewer than this many requests remain, so the one-request-per-poll live list lasts until 23:00 UTC
+    stats_min_remaining = 40
 
     def __init__(self):
         self.remaining = None
@@ -175,7 +178,11 @@ class APIFootballLive(LiveProvider):
                     home_goals=gl.get("home"), away_goals=gl.get("away"), events=ev, provider_updated_at=now, retrieved_at=now))
             except (KeyError, TypeError, ValueError):
                 continue
-        for lm in [m for m in out if m.comp_code][: self.max_stat_calls]:
+        try:
+            low = self.remaining is not None and int(self.remaining) < self.stats_min_remaining
+        except (TypeError, ValueError):
+            low = False
+        for lm in [] if low else [m for m in out if m.comp_code][: self.max_stat_calls]:
             try:
                 st = self._get("/fixtures/statistics", {"fixture": lm.provider_event_id})
                 lm.stats = parse_apif_statistics(st)

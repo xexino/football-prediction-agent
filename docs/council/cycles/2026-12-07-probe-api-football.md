@@ -58,3 +58,22 @@ realistically means two to three months of collected data first. Betting rules a
 stats and xG (and player stats for Raja when covered), plus injuries, into new tables. It records data only, with no
 model change, until the evidence bar is met. It needs the `API_FOOTBALL_KEY` secret, re-saved without the trailing
 whitespace.
+
+## Build (owner: "yes build the daily collector")
+`backend/fil/apif_collect.py` is a `apif_collect` step in the `daily` job (05:10 UTC) and in `results` (every 3 h,
+catch-up). It runs only between 03:00 and 11:00 UTC and does each part once per day:
+1. Lists yesterday's finished fixtures in our competitions (1 request).
+2. Lists today's injuries (1 request).
+3. Fetches team statistics per fixture: shots, on target, inside the box, corners, fouls, offsides, cards,
+   possession, passes, saves, xG.
+4. Fetches per-player statistics for Botola Pro, the CAF CL and CC, and AFCON (scouting).
+
+- **Order:** scouting competitions first, then competitions with no match stats today, then the rest, each by
+  catalogue priority.
+- **Budget:** at most 55 requests/day, always leaving 45 untouched. Engine B live polling (11:00-23:00 UTC, one
+  request per poll) now skips its optional statistics calls once fewer than 40 requests remain.
+- **Expiry:** work that slips outside the free window is marked `expired`; it can never be fetched.
+- **Tables:** `apif_days`, `apif_fixtures` (linked to our fixture only when unambiguous; never creates fixtures,
+  teams or aliases), `apif_team_stats`, `apif_player_stats`, `apif_injuries`.
+- **Data only:** no engine reads these tables. Betting rules are untouched.
+- **Known limit:** busy weekends exceed 55 fixtures, so lower-ranked competitions stay partial on those days.

@@ -173,6 +173,120 @@ class MatchStats(Base):
     __table_args__ = (UniqueConstraint("fixture_id", "source", name="uq_stats"),)
 
 
+# --------------------------------------------------------------------------- API-Football daily collector
+# Data only (owner request 2026-12-07): stored apart from match_stats so no engine reads it until a model change
+# passes the walk-forward evidence bar. Keyed by API-Football's own ids; `fixture_id` links to our fixture only
+# when the match is unambiguous (same competition and date, both names match, a single candidate).
+class ApifDay(Base):
+    __tablename__ = "apif_days"
+    match_date: Mapped[str] = mapped_column(String(10), primary_key=True)
+    listed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # finished fixtures listed (once)
+    fixtures: Mapped[int] = mapped_column(Integer, default=0)
+    injuries_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # injury list fetched (once)
+    injuries: Mapped[int] = mapped_column(Integer, default=0)
+    calls: Mapped[int] = mapped_column(Integer, default=0)  # requests the collector spent on this UTC day
+
+
+class ApifFixture(Base):
+    __tablename__ = "apif_fixtures"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    apif_fixture_id: Mapped[int] = mapped_column(Integer, unique=True)
+    comp_code: Mapped[str] = mapped_column(String(16), index=True)
+    league_id: Mapped[int] = mapped_column(Integer)
+    season: Mapped[str] = mapped_column(String(16), default="")
+    match_date: Mapped[str] = mapped_column(String(10), index=True)
+    kickoff_utc: Mapped[datetime] = mapped_column(DateTime)
+    status: Mapped[str] = mapped_column(String(8))
+    home_name: Mapped[str] = mapped_column(String(128))
+    away_name: Mapped[str] = mapped_column(String(128))
+    home_apif_id: Mapped[int] = mapped_column(Integer)
+    away_apif_id: Mapped[int] = mapped_column(Integer)
+    home_goals: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    away_goals: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    fixture_id: Mapped[int | None] = mapped_column(ForeignKey("fixtures.id"), nullable=True, index=True)
+    # pending / done / empty / error ; players: skip (not a scouting competition) / pending / done / empty / error
+    stats_status: Mapped[str] = mapped_column(String(8), default="pending")
+    players_status: Mapped[str] = mapped_column(String(8), default="skip")
+    listed_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class ApifTeamStats(Base):
+    __tablename__ = "apif_team_stats"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    apif_fixture_id: Mapped[int] = mapped_column(Integer, index=True)
+    side: Mapped[str] = mapped_column(String(4))  # home / away
+    team_apif_id: Mapped[int] = mapped_column(Integer)
+    team_name: Mapped[str] = mapped_column(String(128))
+    xg: Mapped[float | None] = mapped_column(Float, nullable=True)
+    shots: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    sot: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    shots_inside: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    corners: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    fouls: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    offsides: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    yellow: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    red: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    possession: Mapped[float | None] = mapped_column(Float, nullable=True)
+    passes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    passes_accurate: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    saves: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    raw: Mapped[dict] = mapped_column(JSON, default=dict)
+    retrieved_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    __table_args__ = (UniqueConstraint("apif_fixture_id", "side", name="uq_apif_team_stats"),)
+
+
+class ApifPlayerStats(Base):
+    __tablename__ = "apif_player_stats"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    apif_fixture_id: Mapped[int] = mapped_column(Integer, index=True)
+    team_apif_id: Mapped[int] = mapped_column(Integer, index=True)
+    team_name: Mapped[str] = mapped_column(String(128))
+    player_apif_id: Mapped[int] = mapped_column(Integer, index=True)
+    player_name: Mapped[str] = mapped_column(String(128))
+    position: Mapped[str | None] = mapped_column(String(4), nullable=True)
+    minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    rating: Mapped[float | None] = mapped_column(Float, nullable=True)
+    substitute: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    goals: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    assists: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    shots: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    shots_on: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    passes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    key_passes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    tackles: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    interceptions: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    duels: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    duels_won: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    dribbles: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    dribbles_won: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    fouls_drawn: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    fouls_committed: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    yellow: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    red: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    saves: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    raw: Mapped[dict] = mapped_column(JSON, default=dict)  # the provider's full statistics block
+    retrieved_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    __table_args__ = (UniqueConstraint("apif_fixture_id", "player_apif_id", name="uq_apif_player_stats"),)
+
+
+class ApifInjury(Base):
+    """Pre-match unavailability as reported by API-Football (missing / questionable), one row per player per fixture."""
+
+    __tablename__ = "apif_injuries"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    report_date: Mapped[str] = mapped_column(String(10), index=True)
+    apif_fixture_id: Mapped[int] = mapped_column(Integer, index=True)
+    comp_code: Mapped[str] = mapped_column(String(16))
+    team_apif_id: Mapped[int] = mapped_column(Integer)
+    team_name: Mapped[str] = mapped_column(String(128))
+    player_apif_id: Mapped[int] = mapped_column(Integer)
+    player_name: Mapped[str] = mapped_column(String(128))
+    kind: Mapped[str] = mapped_column(String(32), default="")  # "Missing Fixture" / "Questionable"
+    reason: Mapped[str] = mapped_column(String(128), default="")
+    retrieved_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    __table_args__ = (UniqueConstraint("apif_fixture_id", "player_apif_id", name="uq_apif_injury"),)
+
+
 class StandingSnapshot(Base):
     """One row per team per competition per day (append-only history of league tables)."""
 
