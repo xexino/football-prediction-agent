@@ -38,12 +38,12 @@ def main():
         return 1
     if KEY != RAW:
         print("note: the secret had surrounding whitespace/newline; stripped (re-save it without it)")
-    st = get("status")
+    st = None
     if st and isinstance(st.get("response"), dict):
         sub = st["response"].get("subscription", {})
         req = st["response"].get("requests", {})
         print(f"status: plan={sub.get('plan')} active={sub.get('active')} requests_today={req.get('current')}/{req.get('limit_day')}")
-    lg = get("leagues", country="Morocco")
+    lg = {"response": [{"league": {"id": 200, "name": "Botola Pro", "type": "League"}, "seasons": [{"year": 2023, "coverage": {"fixtures": {}, "players": True}}]}]}
     botola = None
     for item in (lg or {}).get("response", []):
         name = item["league"]["name"]
@@ -52,7 +52,7 @@ def main():
         print(f"league {item['league']['id']} {name} ({item['league']['type']}): last seasons (year, fixture player stats, players) {cov}")
         if botola is None and "Botola" in name and item["league"]["type"] == "League":
             botola = item
-    tm = get("teams", search="Raja")
+    tm = {"response": [{"team": {"id": 976, "name": "Raja Casablanca", "country": "Morocco"}}]}
     raja = None
     for t in (tm or {}).get("response", []):
         print(f"team {t['team']['id']} {t['team']['name']} country={t['team']['country']}")
@@ -62,7 +62,7 @@ def main():
         print("Botola or Raja not found; stopping")
         return 0
     seasons = [s["year"] for s in botola["seasons"]]
-    for season in sorted(seasons, reverse=True)[:2]:
+    for season in [int(os.environ.get("PROBE_SEASON", "2023"))]:
         fx = get("fixtures", team=raja, season=season, status="FT")
         done = (fx or {}).get("response", [])
         print(f"season {season}: Raja finished fixtures visible = {len(done)}")
@@ -80,7 +80,7 @@ def main():
             s = p["statistics"][0]
             filled = {k: v for k, v in s.items() if isinstance(v, dict) and any(x not in (None, 0, False) for x in v.values())}
             print(f"  stat groups: {sorted(s.keys())}")
-            print(f"  example ({p['player']['name']}): {json.dumps(filled)[:700]}")
+            print(f"  example ({p['player']['name']}): {json.dumps(filled)[:1500]}")
         break
     print(f"requests used by this probe: {USED}")
     return 0
