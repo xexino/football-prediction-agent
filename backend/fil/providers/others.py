@@ -180,14 +180,15 @@ class OddsAPI(Provider):
 
 
 class APIFootball(Provider):
-    """Registered so the dashboard shows it as an available-but-unconfigured upgrade path
-    (injuries, lineups, African leagues, live scores). No calls are made without a key."""
+    """Status entry for API-Football. Calls are made by Engine B live polling (engine_b/live.py) and by the daily
+    collector (apif_collect.py); none without a key."""
 
     key = "api_football"
     name = "API-Football"
     kind = "fixtures, injuries, lineups, live scores (broad incl. Africa)"
     base_url = "https://v3.football.api-sports.io"
-    license_note = "Free tier with API key: 100 requests/day. Requires API_FOOTBALL_KEY. Adapter not yet implemented."
+    license_note = ("Free tier with API key: 100 requests/day, by date only (yesterday/today/tomorrow). Requires API_FOOTBALL_KEY. "
+                    "Used for live scores and a daily collection of team stats, xG, player stats (scouting) and injuries (data only).")
     requires_key = True
 
     @property
