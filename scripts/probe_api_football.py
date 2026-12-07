@@ -10,7 +10,8 @@ import urllib.parse
 import urllib.request
 
 BASE = "https://v3.football.api-sports.io"
-KEY = os.environ.get("API_FOOTBALL_KEY", "")
+RAW = os.environ.get("API_FOOTBALL_KEY", "")
+KEY = RAW.strip()
 USED = 0
 
 
@@ -23,7 +24,7 @@ def get(path, **params):
         with urllib.request.urlopen(req, timeout=30) as r:
             d = json.load(r)
     except Exception as e:  # never echo headers
-        print(f"{path}: request failed ({type(e).__name__})")
+        print(f"{path}: request failed ({type(e).__name__}: {str(e)[:80] if not isinstance(e, ValueError) else 'bad header value'})")
         return None
     if d.get("errors"):
         errs = d["errors"]
@@ -35,6 +36,8 @@ def main():
     if not KEY:
         print("API_FOOTBALL_KEY secret is not set")
         return 1
+    if KEY != RAW:
+        print("note: the secret had surrounding whitespace/newline; stripped (re-save it without it)")
     st = get("status")
     if st and isinstance(st.get("response"), dict):
         sub = st["response"].get("subscription", {})
