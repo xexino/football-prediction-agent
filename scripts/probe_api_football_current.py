@@ -37,28 +37,18 @@ def main():
     if not KEY:
         print("API_FOOTBALL_KEY secret is not set")
         return 1
-    last = get("fixtures", team=976, last=5).get("response", [])
-    print(f"Raja last 5 (no season param): {len(last)} rows")
-    for f in last:
-        print(f"  {f['fixture']['id']} {f['fixture']['date'][:10]} {f['league']['name']}: {f['teams']['home']['name']} {f['goals']['home']}-{f['goals']['away']} {f['teams']['away']['name']} [{f['fixture']['status']['short']}]")
-    done = [f for f in last if f["fixture"]["status"]["short"] in ("FT", "AET", "PEN")]
-    if done:
-        f = done[0]
-        players(f["fixture"]["id"], f"Raja {f['fixture']['date'][:10]} {f['league']['name']}")
-        caf = [x for x in done if "CAF" in x["league"]["name"]]
-        if caf and caf[0] is not f:
-            players(caf[0]["fixture"]["id"], f"Raja CAF {caf[0]['fixture']['date'][:10]}")
     day = get("fixtures", date="2026-12-06").get("response", [])
-    want = {39: "ENG1", 233: "EGY1", 103: "NOR1"}
-    for lid, code in want.items():
-        fx = [x for x in day if x["league"]["id"] == lid and x["fixture"]["status"]["short"] == "FT"]
-        if not fx:
-            print(f"{code}: no finished fixture on 6 Dec")
-            continue
-        x = fx[0]
-        st = get("fixtures/statistics", fixture=x["fixture"]["id"]).get("response", [])
-        print(f"{code} {x['teams']['home']['name']}-{x['teams']['away']['name']} team stats: "
-              + json.dumps({t['team']['name']: {s['type']: s['value'] for s in t['statistics'] if s['type'] in ('Shots on Goal', 'Total Shots', 'Corner Kicks', 'Fouls', 'Yellow Cards', 'expected_goals')} for t in st}))
+    eng = [x for x in day if x["league"]["id"] == 39 and x["fixture"]["status"]["short"] == "FT"]
+    if eng:
+        players(eng[0]["fixture"]["id"], f"ENG1 {eng[0]['teams']['home']['name']}-{eng[0]['teams']['away']['name']}")
+    for d in ("2026-12-07", "2026-12-05", "2026-12-04"):
+        bot = [x for x in get("fixtures", date=d).get("response", []) if x["league"]["id"] in (200, 12, 20) and x["fixture"]["status"]["short"] == "FT"]
+        print(f"{d}: finished Botola/CAF fixtures = {len(bot)}")
+        if bot:
+            raja = [x for x in bot if 976 in (x["teams"]["home"]["id"], x["teams"]["away"]["id"])]
+            x = (raja or bot)[0]
+            players(x["fixture"]["id"], f"{x['league']['name']} {x['teams']['home']['name']}-{x['teams']['away']['name']}")
+            break
     return 0
 
 
