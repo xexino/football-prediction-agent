@@ -238,3 +238,4 @@ Earlier items keep their IDs; the council IDs reference them, so no duplicate is
 | 2026-12-07 00:50 cycle: NOR1 "HamKam" = TheSportsDB "Hamarkameratene" (fallback matcher) | IMPLEMENTED | open Engine A bet #6 (3-3, draw) never matched |
 | 2026-12-07 06:50 cycle | NO CHANGE | PR #73 VERIFIED (HamKam 3-3 recorded at 01:02) |
 | 2026-12-07 API-Football daily collector (owner request): team stats + xG, scouting player stats, injuries | IMPLEMENTED | data only; probe showed the free plan is date-window only (yesterday/today/tomorrow) |
+| 2026-12-07 12:50 cycle | NO CHANGE | A #6 settled WON (+€29); collector PR #75 verified (tables present, skipped after 11:00 as designed) |
