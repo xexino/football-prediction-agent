@@ -263,3 +263,71 @@ def test_client_throttles_to_ten_requests_per_minute():
     for _ in range(3):
         cli.get("/fixtures", {})
     assert slept == [MIN_INTERVAL_S, MIN_INTERVAL_S] and MIN_INTERVAL_S * 10 >= 60
+
+
+SUSPENDED = {"errors": {"access": "Your account is suspended, check on https://dashboard.api-football.com."}, "response": []}
+
+
+def test_suspended_account_trips_the_breaker_for_collector_and_live(keyed, monkeypatch):
+    """Production 2026-12-08 14:47 UTC: every call answered 'Your account is suspended'; live kept calling every 20 min."""
+    from fil import apif_collect
+    from fil.apif_collect import Client, blocked_until, collect
+    from fil.collect import register_all
+    from fil.engine_b import live
+    from fil.providers.base import ProviderError
+
+    register_all()
+    calls = []
+
+    def suspended(path, params):
+        calls.append(path)
+        return 200, SUSPENDED
+
+    out = collect(NOW, Client(suspended))
+    assert "account refused" in out["stopped"] and calls == ["/status"]
+    assert blocked_until(NOW) == NOW + apif_collect.BLOCK_BACKOFF
+    register_all()  # a process without the key re-registers providers: the breaker must survive
+    # while blocked: neither the collector nor live polling makes a request
+    calls.clear()
+    assert "backing off" in collect(NOW.replace(hour=8), Client(suspended))["skipped"] and calls == []
+    monkeypatch.setattr(apif_collect, "utcnow", lambda: NOW.replace(hour=9))
+    with pytest.raises(ProviderError, match="backing off"):
+        live.APIFootballLive()._get("/fixtures", {"live": "all"})
+    # after the back-off one attempt is allowed again
+    assert blocked_until(NOW + apif_collect.BLOCK_BACKOFF) is None
+
+
+def test_live_marks_the_account_blocked(keyed, monkeypatch):
+    import httpx
+
+    from fil.apif_collect import blocked_until
+    from fil.collect import register_all
+    from fil.engine_b import live
+    from fil.providers.base import ProviderError
+
+    register_all()
+
+    class R:
+        status_code, headers = 200, {}
+
+        @staticmethod
+        def json():
+            return SUSPENDED
+
+    class C:
+        def __init__(self, *a, **k):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def get(self, *a, **k):
+            return R()
+
+    monkeypatch.setattr(httpx, "Client", C)
+    with pytest.raises(ProviderError, match="account refused"):
+        live.APIFootballLive()._get("/fixtures", {"live": "all"})
+    assert blocked_until() is not None
