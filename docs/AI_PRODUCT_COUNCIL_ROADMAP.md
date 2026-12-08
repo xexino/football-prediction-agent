@@ -240,3 +240,4 @@ Earlier items keep their IDs; the council IDs reference them, so no duplicate is
 | 2026-12-07 API-Football daily collector (owner request): team stats + xG, scouting player stats, injuries | IMPLEMENTED | data only; probe showed the free plan is date-window only (yesterday/today/tomorrow) |
 | 2026-12-07 12:50 cycle | NO CHANGE | A #6 settled WON (+€29); collector PR #75 verified (tables present, skipped after 11:00 as designed) |
 | 2026-12-07 18:50 cycle | NO CHANGE | live API-Football polling healthy (22 polls, no quota errors); live linker created 1 KSA1 fixture (no prediction, watched) |
+| 2026-12-08 00:50 cycle | NO CHANGE | A #7 settled WON (Alloa–Cove 1-3, over); live API-Football green all evening; collector first run due 05:10 |
