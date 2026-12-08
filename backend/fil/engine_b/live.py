@@ -136,6 +136,11 @@ class APIFootballLive(LiveProvider):
             from ..providers.base import NotConfigured
 
             raise NotConfigured("API_FOOTBALL_KEY is not set (GitHub Actions secret / .env)")
+        from ..apif_collect import account_error, blocked_until, mark_blocked
+
+        until = blocked_until()
+        if until:  # shared circuit breaker: no request while the account is refused
+            raise ProviderError(f"API-Football account refused; backing off until {until:%Y-%m-%d %H:%M} UTC")
         with httpx.Client(timeout=20, headers={"x-apisports-key": settings.api_football_key}) as c:
             r = c.get(self.base + path, params=params)
         self.remaining = r.headers.get("x-ratelimit-requests-remaining", self.remaining)
@@ -148,6 +153,10 @@ class APIFootballLive(LiveProvider):
         except ValueError as exc:
             raise ProviderError("malformed JSON from API-Football") from exc
         errs = body.get("errors")
+        acct = account_error(errs)
+        if acct:
+            mark_blocked(f"live {path}: {acct}")
+            raise ProviderError(f"API-Football account refused: {acct[:160]}")
         if errs:
             raise ProviderError(f"API-Football error: {str(errs)[:160]}")  # e.g. invalid key / plan limits
         return body

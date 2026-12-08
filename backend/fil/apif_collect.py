@@ -54,6 +54,55 @@ class QuotaStop(Exception):
     """Rate limit / daily quota reached: stop this run, keep pending work for the next one."""
 
 
+class AccountBlocked(QuotaStop):
+    """The provider refuses the account itself (e.g. 'Your account is suspended', 2026-12-08 14:47 UTC)."""
+
+
+# Circuit breaker shared with Engine B live polling: after an account-level refusal no API-Football request is made
+# for BLOCK_BACKOFF (then one attempt re-checks), so a suspended account is not hit every 20 minutes.
+BLOCK_BACKOFF = timedelta(hours=24)
+SOURCE_KEY = "api_football"
+
+
+def blocked_until(now: datetime | None = None) -> datetime | None:
+    """End of the current back-off, or None when calls are allowed. Stored in data_sources.quota_info (never
+    rewritten by Provider.register, unlike `status`, which processes without the key reset)."""
+    from .db import DataSource
+
+    now = now or utcnow()
+    with session_scope() as s:
+        ds = s.scalar(select(DataSource).where(DataSource.key == SOURCE_KEY))
+        at = ((ds.quota_info or {}).get("account_blocked") or {}).get("at") if ds is not None else None
+    if not at:
+        return None
+    until = datetime.fromisoformat(at) + BLOCK_BACKOFF
+    return until if until > now else None
+
+
+def mark_blocked(message: str, now: datetime | None = None) -> None:
+    from .db import DataSource
+    from .security import redact
+
+    now = now or utcnow()
+    msg = redact(message)[:300]
+    with session_scope() as s:
+        ds = s.scalar(select(DataSource).where(DataSource.key == SOURCE_KEY))
+        if ds is None:
+            return
+        ds.quota_info = {**(ds.quota_info or {}), "account_blocked": {"at": now.isoformat(), "reason": msg}}
+        ds.status, ds.last_error_at, ds.last_error = "error", now, msg
+    log("ERROR", "apif", f"API-Football refused the account; no requests until {now + BLOCK_BACKOFF:%Y-%m-%d %H:%M} UTC: {msg[:200]}")
+
+
+def account_error(errs) -> str | None:
+    """The provider's account-level refusal text ('access' / 'token'), if any."""
+    if isinstance(errs, dict):
+        for k in ("access", "token"):
+            if errs.get(k):
+                return f"{k}: {errs[k]}"
+    return None
+
+
 class Client:
     def __init__(self, get=None, min_interval: float | None = None, sleep=None, clock=None):
         import time
@@ -86,6 +135,9 @@ class Client:
         self._last = self._clock()
         code, body = self._get(path, params or {})
         errs = body.get("errors") if isinstance(body, dict) else None
+        acct = account_error(errs)
+        if acct:
+            raise AccountBlocked(f"API-Football account refused on {path}: {acct}")
         if code == 429 or (isinstance(errs, dict) and ("requests" in errs or "rateLimit" in errs)):
             raise QuotaStop(f"API-Football quota/rate limit on {path}")
         if code != 200:
@@ -252,6 +304,9 @@ def collect(now: datetime | None = None, client: Client | None = None) -> dict:
         return {"skipped": "not configured (API_FOOTBALL_KEY not set)"}
     if now.hour not in RUN_HOURS:
         return {"skipped": f"outside {RUN_HOURS.start:02d}:00-{RUN_HOURS.stop:02d}:00 UTC (quota kept for live polling)"}
+    until = blocked_until(now)
+    if until:
+        return {"skipped": f"API-Football account refused; backing off until {until:%Y-%m-%d %H:%M} UTC"}
     cli = client or Client()
     today, yesterday = now.strftime("%Y-%m-%d"), (now - timedelta(days=1)).strftime("%Y-%m-%d")
     out = {"listed": 0, "team_stats": 0, "player_rows": 0, "injuries": 0, "calls": 0, "expired": 0, "stopped": None}
@@ -322,6 +377,8 @@ def collect(now: datetime | None = None, client: Client | None = None) -> dict:
     except QuotaStop as exc:  # from /status, the day list or the injury list (their session is rolled back)
         out["stopped"] = str(exc)
     finally:
+        if out["stopped"] and "account refused" in out["stopped"]:
+            mark_blocked(out["stopped"], now)
         if out["stopped"] and "limit" in out["stopped"]:
             log("WARNING", "apif", out["stopped"])
         out["calls"] = cli.calls

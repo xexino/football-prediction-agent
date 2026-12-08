@@ -243,3 +243,4 @@ Earlier items keep their IDs; the council IDs reference them, so no duplicate is
 | 2026-12-08 00:50 cycle | NO CHANGE | A #7 settled WON (Alloa–Cove 1-3, over); live API-Football green all evening; collector first run due 05:10 |
 | 2026-12-08 06:50 cycle: collector rate limit (10/min) + rollback of fetched stats | IMPLEMENTED | first runs kept 0 team-stats rows in 30 requests |
 | 2026-12-08 12:50 cycle | NO CHANGE | PR #80 verified (17/17 fixtures, 34 stats rows); live linker added ITA2 Benevento–Padova (existing teams, not a duplicate) |
+| 2026-12-08 18:50 cycle: API-Football account SUSPENDED since 14:47 → shared 24 h circuit breaker (collector + live) | IMPLEMENTED | owner to check the API-Football dashboard |
