@@ -218,3 +218,48 @@ def test_live_stops_statistics_calls_when_quota_is_low(monkeypatch):
     p.remaining, calls[:] = "80", []
     p.live_matches()
     assert calls == ["/fixtures", "/fixtures/statistics"]
+
+
+def test_rate_limit_mid_run_keeps_the_stats_already_fetched(keyed):
+    """Regression (first production run, 2026-12-08): a 429 on the 3rd statistics call rolled back the two stored
+    before it, so every run re-fetched the same fixtures and kept nothing."""
+    from fil.apif_collect import Client, collect
+    from fil.db import ApifFixture, ApifTeamStats, session_scope
+
+    api = FakeAPI(DAY)
+    n = {"stats": 0}
+
+    def limited(path, params):
+        if path == "/fixtures/statistics":
+            n["stats"] += 1
+            if n["stats"] == 3:
+                return 429, {"errors": {"rateLimit": "Too many requests. Your rate limit is 10 requests per minute."}}
+        return api(path, params)
+
+    out = collect(NOW, Client(limited))
+    # statistics order: MAR1 (3), NOR1 (2), then ENG1 (1) hits the limit
+    assert "limit" in out["stopped"] and out["team_stats"] == 2 and out["pending"] == 1
+    with session_scope() as s:
+        st = {r.apif_fixture_id: (r.stats_status, r.players_status) for r in s.scalars(select(ApifFixture))}
+        assert st == {3: ("done", "done"), 2: ("done", "skip"), 1: ("pending", "skip")}
+        assert {r.apif_fixture_id for r in s.scalars(select(ApifTeamStats))} == {2, 3}
+    # the next run fetches only what is left
+    api2 = FakeAPI(DAY)
+    out = collect(NOW.replace(hour=8), Client(api2))
+    assert [q.get("fixture") for p, q in api2.paths if p == "/fixtures/statistics"] == [1] and out["pending"] == 0
+
+def test_client_throttles_to_ten_requests_per_minute():
+    from fil.apif_collect import MIN_INTERVAL_S, Client
+
+    t = {"now": 0.0}
+    slept = []
+
+    def sleep(x):
+        slept.append(x)
+        t["now"] += x
+
+    cli = Client(lambda p, q: (200, {"errors": [], "response": []}), min_interval=MIN_INTERVAL_S, sleep=sleep,
+                 clock=lambda: t["now"])
+    for _ in range(3):
+        cli.get("/fixtures", {})
+    assert slept == [MIN_INTERVAL_S, MIN_INTERVAL_S] and MIN_INTERVAL_S * 10 >= 60

@@ -45,6 +45,7 @@ BASE = "https://v3.football.api-sports.io"
 MAX_CALLS_PER_DAY = 55      # collector share of the 100/day free quota
 LIVE_RESERVE = 45           # requests always left for Engine B live polling
 RUN_HOURS = range(3, 11)    # UTC: after late matches finished, before live polling starts
+MIN_INTERVAL_S = 6.5        # the free plan also allows only 10 requests per MINUTE (first run, 2026-12-08)
 FINISHED = {"FT", "AET", "PEN"}
 SCOUTING = ("MAR1", "CAFCL", "CAFCC", "AFCON")  # per-player statistics (Raja Scout Intelligence)
 
@@ -54,9 +55,14 @@ class QuotaStop(Exception):
 
 
 class Client:
-    def __init__(self, get=None):
+    def __init__(self, get=None, min_interval: float | None = None, sleep=None, clock=None):
+        import time
+
         self.calls = 0
         self._get = get or self._http
+        # throttle real HTTP only (tests inject `get` and run unthrottled unless they ask otherwise)
+        self.min_interval = (MIN_INTERVAL_S if get is None else 0.0) if min_interval is None else min_interval
+        self._sleep, self._clock, self._last = sleep or time.sleep, clock or time.monotonic, None
 
     @staticmethod
     def _http(path: str, params: dict) -> tuple[int, dict]:
@@ -73,6 +79,11 @@ class Client:
     def get(self, path: str, params: dict | None = None, count: bool = True) -> dict:
         if count:
             self.calls += 1
+        if self._last is not None and self.min_interval > 0:
+            wait = self.min_interval - (self._clock() - self._last)
+            if wait > 0:
+                self._sleep(wait)
+        self._last = self._clock()
         code, body = self._get(path, params or {})
         errs = body.get("errors") if isinstance(body, dict) else None
         if code == 429 or (isinstance(errs, dict) and ("requests" in errs or "rateLimit" in errs)):
@@ -262,6 +273,7 @@ def collect(now: datetime | None = None, client: Client | None = None) -> dict:
                 day.fixtures = _list_day(s, cli, yesterday, now)
                 day.listed_at = now
                 out["listed"] = day.fixtures
+        with session_scope() as s:
             tday = s.get(ApifDay, today) or ApifDay(match_date=today)
             s.add(tday)
             if tday.injuries_at is None and cli.calls < room:
@@ -277,6 +289,9 @@ def collect(now: datetime | None = None, client: Client | None = None) -> dict:
                     try:
                         rows = parse_team_stats(cli.get("/fixtures/statistics", {"fixture": f.apif_fixture_id}),
                                                 f.home_apif_id, f.away_apif_id)
+                    except QuotaStop as exc:  # stop here, but COMMIT what this session already stored
+                        out["stopped"] = str(exc)
+                        break
                     except RuntimeError as exc:
                         f.stats_status = "error"
                         log("WARNING", "apif", f"statistics {f.apif_fixture_id}: {exc}")
@@ -289,6 +304,9 @@ def collect(now: datetime | None = None, client: Client | None = None) -> dict:
                 if f.players_status == "pending" and cli.calls < room:
                     try:
                         rows = parse_player_stats(cli.get("/fixtures/players", {"fixture": f.apif_fixture_id}))
+                    except QuotaStop as exc:
+                        out["stopped"] = str(exc)
+                        break
                     except RuntimeError as exc:
                         f.players_status = "error"
                         log("WARNING", "apif", f"players {f.apif_fixture_id}: {exc}")
@@ -301,10 +319,11 @@ def collect(now: datetime | None = None, client: Client | None = None) -> dict:
                 if cli.calls >= room:
                     out["stopped"] = "run budget spent"
                     break
-    except QuotaStop as exc:
+    except QuotaStop as exc:  # from /status, the day list or the injury list (their session is rolled back)
         out["stopped"] = str(exc)
-        log("WARNING", "apif", str(exc))
     finally:
+        if out["stopped"] and "limit" in out["stopped"]:
+            log("WARNING", "apif", out["stopped"])
         out["calls"] = cli.calls
         with session_scope() as s:
             row = s.get(ApifDay, today) or ApifDay(match_date=today)
