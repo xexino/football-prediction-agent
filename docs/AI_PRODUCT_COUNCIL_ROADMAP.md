@@ -245,3 +245,4 @@ Earlier items keep their IDs; the council IDs reference them, so no duplicate is
 | 2026-12-08 12:50 cycle | NO CHANGE | PR #80 verified (17/17 fixtures, 34 stats rows); live linker added ITA2 Benevento–Padova (existing teams, not a duplicate) |
 | 2026-12-08 18:50 cycle: API-Football account SUSPENDED since 14:47 → shared 24 h circuit breaker (collector + live) | IMPLEMENTED | owner to check the API-Football dashboard |
 | 2026-12-09 00:50 cycle | NO CHANGE | API-Football breaker verified (no requests since 19:02); 8 Dec stats lost to the suspension; owner to check dashboard |
+| 2026-12-09 06:50 cycle | NO CHANGE | fd_uk Tuesday refresh landed (backlog 72 → 16); API-Football breaker held |
