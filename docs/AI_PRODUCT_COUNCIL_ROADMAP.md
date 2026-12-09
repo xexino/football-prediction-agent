@@ -247,3 +247,4 @@ Earlier items keep their IDs; the council IDs reference them, so no duplicate is
 | 2026-12-09 00:50 cycle | NO CHANGE | API-Football breaker verified (no requests since 19:02); 8 Dec stats lost to the suspension; owner to check dashboard |
 | 2026-12-09 06:50 cycle | NO CHANGE | fd_uk Tuesday refresh landed (backlog 72 → 16); API-Football breaker held |
 | 2026-12-09 12:50 cycle | NO CHANGE | quiet; bets A #10 / EB #10 kick off tonight |
+| 2026-12-09 18:50 cycle | NO CHANGE | quiet; A #10 / EB #10 kick off 19:45–20:00; breaker expiry 19:02 |
