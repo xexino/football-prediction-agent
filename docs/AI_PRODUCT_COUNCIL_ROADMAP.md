@@ -249,3 +249,4 @@ Earlier items keep their IDs; the council IDs reference them, so no duplicate is
 | 2026-12-09 12:50 cycle | NO CHANGE | quiet; bets A #10 / EB #10 kick off tonight |
 | 2026-12-09 18:50 cycle | NO CHANGE | quiet; A #10 / EB #10 kick off 19:45–20:00; breaker expiry 19:02 |
 | 2026-12-10 00:50 cycle | NO CHANGE | A #10 and EB #10 lost; API-Football still suspended (breaker re-armed at 19:08 after 1 request); SofaScore bot-bypass scraper declined |
+| 2026-12-10 06:50 cycle | NO CHANGE | quiet; no open bets; API-Football breaker holding |
