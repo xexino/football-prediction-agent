@@ -97,12 +97,23 @@ jobs:
           mkdir -p data
           # Only an explicit "release not found" means "no database yet". Any other API/network error fails the run:
           # falling through to the repository snapshot or a bootstrap would later overwrite db-latest with older data.
-          state=unknown
+          # A single "not found" is not trusted (the API returned one transiently on 2026-12-10, run 48584664162):
+          # "absent" needs "not found" on every attempt AND no db-backups release (backups exist only after a persist).
+          state=unknown; notfound=0
           for i in 1 2 3; do
             if out=$(gh release view db-latest --json assets -q '.assets[].name' 2>&1); then state=present; break; fi
-            if echo "$out" | grep -qi "release not found"; then state=absent; break; fi
-            echo "::warning::could not query release db-latest (attempt $i)"; sleep $((i * 15))
+            if echo "$out" | grep -qi "release not found"; then
+              notfound=$((notfound + 1)); echo "::warning::db-latest reported not found (attempt $i)"
+            else
+              echo "::warning::could not query release db-latest (attempt $i)"
+            fi
+            [ "$i" = 3 ] || sleep $((i * 15))
           done
+          if [ "$state" = unknown ] && [ "$notfound" = 3 ]; then
+            if bout=$(gh release view db-backups --json name -q .name 2>&1); then
+              echo "::error::db-latest reported missing but db-backups exists — refusing to fall back to an older snapshot"; exit 1
+            elif echo "$bout" | grep -qi "release not found"; then state=absent; fi
+          fi
           [ "$state" != unknown ] || { echo "::error::cannot tell whether db-latest exists — refusing to continue"; exit 1; }
           echo "OPS_RELEASE_STATE=$state" >> "$GITHUB_ENV"
           if [ "$state" = present ]; then

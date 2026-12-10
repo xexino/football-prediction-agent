@@ -251,3 +251,4 @@ Earlier items keep their IDs; the council IDs reference them, so no duplicate is
 | 2026-12-10 00:50 cycle | NO CHANGE | A #10 and EB #10 lost; API-Football still suspended (breaker re-armed at 19:08 after 1 request); SofaScore bot-bypass scraper declined |
 | 2026-12-10 06:50 cycle | NO CHANGE | quiet; no open bets; API-Football breaker holding |
 | 2026-12-10 12:50 cycle | NO CHANGE | quiet; missing live rows explained (no-new-records live runs are not persisted by design) |
+| 2026-12-10 18:50 cycle | FIX | live run 48584664162 got a transient "release not found" and unpacked the 22 Nov snapshot (stopped only by integrity); restore now needs 3× not-found and no db-backups before treating db-latest as absent |
