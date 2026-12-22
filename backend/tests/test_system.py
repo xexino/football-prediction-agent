@@ -614,3 +614,27 @@ def test_engine_a_no_bet_outside_league_list(db):
         assert all(any("league ENG1 not in the betting list" in r for r in v.reject_reasons) for v in vas)
         assert p.decision == "NO_BET"
         assert s.scalars(select(VirtualBet)).all() == []
+
+
+def test_first_odds_after_prediction_trigger_reassessment(db):
+    """Bug 2026-12-22: a match predicted before any odds existed kept "no bookable price" forever, because a revision
+    needed odds to MOVE. The first prices must produce a revision whose assessments use them."""
+    from fil import pipeline
+
+    fid = _league_with_upcoming(db, upcoming_odds=[])
+    eng = pipeline.get_engine(force=True)
+    pipeline.predict_upcoming(eng)
+    ko = utcnow() + timedelta(days=1)
+    with session_scope() as s:
+        ko = s.get(Fixture, fid).kickoff_utc
+    ingest_records([rec("Team 0", "Team 1", ko, odds=[
+        ("B365", "pre_match", {"home": 2.1, "draw": 3.4, "away": 3.5, "over25": 1.9, "under25": 1.95}),
+        ("BFE", "pre_match", {"home": 2.2, "draw": 3.5, "away": 3.7, "over25": 1.98, "under25": 2.02})])],
+        "football_data_uk")
+    pipeline.predict_upcoming(eng)
+    with session_scope() as s:
+        preds = s.scalars(select(Prediction).where(Prediction.fixture_id == fid).order_by(Prediction.revision)).all()
+        assert len(preds) == 2 and preds[1].revision_reason == "material odds movement"
+        vas = s.scalars(select(ValueAssessment).where(ValueAssessment.prediction_id == preds[1].id)).all()
+        assert any(v.price for v in vas)
+        assert not any("no bookable price" in r for v in vas if v.market == "1X2" for r in v.reject_reasons)
