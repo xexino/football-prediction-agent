@@ -230,6 +230,10 @@ def _odds_moved(s, latest: Prediction, snaps: dict) -> bool:
     old = {o.bookmaker: o for o in s.scalars(select(OddsObservation).where(
         OddsObservation.id.in_(latest.inputs.get("odds_observation_ids", []))))}
     for b, o in snaps.items():
+        # a bookmaker price that did not exist before is material: without it, a match first predicted before any
+        # odds were published (decision "no bookable price") was never re-assessed once prices arrived (2026-12-22)
+        if o.home and (b not in old or not old[b].home):
+            return True
         if b in old and o.home and old[b].home:
             a = devig([o.home, o.draw, o.away])
             c = devig([old[b].home, old[b].draw, old[b].away])
