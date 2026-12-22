@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .config import settings
+from .config import league_reject, settings
 from .models.markets import ah_ev, ah_outcomes, devig, overround
 
 REFERENCE_BOOKS = ["BFE", "PS", "Pinnacle", "Betfair", "Avg"]  # sharpest first
@@ -70,8 +70,9 @@ def pick(snaps: dict, prefs: list[str], need: tuple[str, ...], bookable: bool = 
 
 
 def assess(pred: dict, snaps: dict, quality: float, confidence: float, n_min: int,
-           team_news_ok: bool, odds_age_h: float | None) -> list[Assessment]:
-    """snaps: bookmaker -> latest pre-match OddsObservation (all from before now)."""
+           team_news_ok: bool, odds_age_h: float | None, comp: str | None = None) -> list[Assessment]:
+    """snaps: bookmaker -> latest pre-match OddsObservation (all from before now). comp: competition code for the
+    league betting list (None = not checked, as in backtests)."""
     rules = settings.value
     w = rules.market_shrink
     mk = pred["markets"]
@@ -79,6 +80,9 @@ def assess(pred: dict, snaps: dict, quality: float, confidence: float, n_min: in
 
     def common_rejects(a: Assessment):
         r = a.reject_reasons
+        league = league_reject(comp, rules.bet_competitions)
+        if league:
+            r.append(league)
         if a.price is None:
             r.append("no bookable price from a named bookmaker")
             return

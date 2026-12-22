@@ -38,6 +38,21 @@ class RiskRules:
     staking_method: str = "flat"  # only 'flat' is enabled until validated
 
 
+# Owner decision 2026-12-22: "bet on the leagues where our models are performing so well and we have enough data".
+# New virtual bets (both engines) only in these competitions: the three with the best and most stable walk-forward
+# prediction skill (backtest 2025-08..2026-12: POR1 +14.1 %, TUR1 +9.3 %, SCO1 +8.8 % log-loss vs base rate; POR1 first
+# in all 10 runs) that were also good live in both engines. Predictions continue for every league; elsewhere the
+# decision is NO BET with the reason "league not in the betting list". An empty tuple would mean every league.
+BET_COMPETITIONS: tuple = ("POR1", "SCO1", "TUR1")
+
+
+def league_reject(comp: str | None, allowed: tuple = BET_COMPETITIONS) -> str | None:
+    """Reason text if bets are not allowed in this competition; None if allowed (or comp unknown, e.g. backtests)."""
+    if comp is None or not allowed or comp in allowed:
+        return None
+    return f"league {comp} not in the betting list ({', '.join(allowed)})"
+
+
 @dataclass
 class ValueRules:
     """Thresholds a selection must pass to become a simulated bet."""
@@ -56,6 +71,7 @@ class ValueRules:
     max_odds_age_hours: float = 96.0
     require_team_news: bool = False  # no free team-news source exists; penalised in quality instead
     bettable_markets: tuple = ("1X2", "OU25", "AH")
+    bet_competitions: tuple = BET_COMPETITIONS
 
 
 @dataclass

@@ -390,3 +390,24 @@ def test_engine_b_stale_evaluation_reported_once_never_rewritten(db):
         warns = s.scalars(select(SystemLog).where(SystemLog.level == "WARNING",
                                                   SystemLog.message.like("Engine B evaluation of prediction%"))).all()
         assert len(warns) == 1
+
+
+def test_engine_b_bets_only_in_league_list():
+    """Owner decision 2026-12-22: Engine B bets only in POR1, SCO1, TUR1; other leagues get a visible NO BET reason."""
+    from fil.engine_b.betting import RISK, RiskB, candidates
+
+    class O:
+        def __init__(self, bk, **kw):
+            self.bookmaker, self.id = bk, 1
+            for k in ("home", "draw", "away", "over25", "under25"):
+                setattr(self, k, kw.get(k))
+    markets = {"1X2": {"home": 0.4, "draw": 0.3, "away": 0.3}, "OU25": {"over": 0.60, "under": 0.40}}
+    snaps = {"B365": O("B365", over25=2.10, under25=1.80), "PS": O("PS", over25=2.10, under25=1.80)}
+    assert RISK.competitions == ("POR1", "SCO1", "TUR1")
+    allowed = candidates(markets, snaps, 90, 90, comp="POR1")
+    assert any(c["qualifies"] for c in allowed)                       # same selection qualifies in POR1 ...
+    blocked = candidates(markets, snaps, 90, 90, comp="ENG1")
+    assert not any(c["qualifies"] for c in blocked)                   # ... but never in ENG1
+    assert all(any("not in the betting list" in r for r in c["reasons"]) for c in blocked)
+    assert any(c["qualifies"] for c in candidates(markets, snaps, 90, 90))  # no league given (validation): unchanged
+    assert any(c["qualifies"] for c in candidates(markets, snaps, 90, 90, RiskB(competitions=()), comp="ENG1"))

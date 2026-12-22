@@ -252,3 +252,4 @@ Earlier items keep their IDs; the council IDs reference them, so no duplicate is
 | 2026-12-10 06:50 cycle | NO CHANGE | quiet; no open bets; API-Football breaker holding |
 | 2026-12-10 12:50 cycle | NO CHANGE | quiet; missing live rows explained (no-new-records live runs are not persisted by design) |
 | 2026-12-10 18:50 cycle | FIX | live run 48584664162 got a transient "release not found" and unpacked the 22 Nov snapshot (stopped only by integrity); restore now needs 3× not-found and no db-backups before treating db-latest as absent |
+| 2026-12-22 12:00 owner meeting | IMPLEMENTED | owner decision: bets only in POR1, SCO1, TUR1 (best, most stable prediction skill); other leagues NO BET with reason; predictions everywhere unchanged |

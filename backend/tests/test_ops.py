@@ -470,11 +470,16 @@ def test_engine_b_ledger_flags_awaiting_confirmation(db, monkeypatch):
     assert api_b.performance()["ledger"][0]["awaiting_confirmation"] is None
 
 
-def test_engine_b_no_bet_scan_replays_unchanged_rules(db):
+def test_engine_b_no_bet_scan_replays_unchanged_rules(db, monkeypatch):
     """Council 2026-12-03 06:50 (display only): the Engine B page explains NO BET — matches scanned, how many had no
     odds / no O/U 2.5 price, how many qualified, and the best edge blocked only by the +3 % minimum."""
     from fil import api_b
     from fil.db import EBModelVersion, EBPrediction, OddsObservation
+    from fil.engine_b import betting
+
+    # the synthetic league is ENG1; this test is about the edge scan, so ENG1 is put on the betting list here
+    # (the league list itself is covered by test_engine_b_no_bet_scan_applies_league_list)
+    monkeypatch.setattr(betting.RISK, "competitions", ("ENG1",))
 
     fid = _league_with_upcoming(db)
     now = utcnow()
@@ -525,3 +530,30 @@ def test_bets_export_carries_the_rule_ev(db):
             assert b["ev_rule"] == s.get(ValueAssessment, vb.value_assessment_id).ev_conservative
             assert b["ev"] == vb.ev
     assert all("ev_rule" in o for o in overview()["opportunities"])
+
+
+def test_engine_b_no_bet_scan_applies_league_list(db):
+    """Owner decision 2026-12-22: the NO BET scan replays the league betting list too (ENG1 is not on it)."""
+    from fil import api_b
+    from fil.db import EBModelVersion, EBPrediction, OddsObservation
+
+    fid = _league_with_upcoming(db)
+    now = utcnow()
+    with session_scope() as s:
+        ko = s.get(Fixture, fid).kickoff_utc
+        mv = EBModelVersion(name="eb-test", version="0", description="", params={}, features=[])
+        s.add(mv); s.flush()
+        o = OddsObservation(fixture_id=fid, source="football_data_uk", bookmaker="PS", kind="pre_match",
+                            retrieved_at=now - timedelta(hours=1), source_url="test", is_current=True,
+                            home=2.0, draw=3.4, away=3.8, over25=2.10, under25=1.80, content_hash="h1")
+        s.add(o); s.flush()
+        s.add(EBPrediction(fixture_id=fid, model_version_id=mv.id, created_at=now, kickoff_utc=ko, data_cutoff=now,
+                           revision=0, markets={"OU25": {"over": 0.60, "under": 0.40}}, score_matrix=[],
+                           features={"_odds_ids": [o.id]}, confidence=70, data_quality=80, unavailable={}, report={},
+                           inputs_hash="x0"))
+        s.flush()
+        scan = api_b.no_bet_scan(s, now)
+        up = scan["upcoming"] if ko >= now else scan["recent"]
+        assert up["priced"] == 1 and up["qualified"] == 0
+        assert up["best_clean_edge"] is None  # blocked by the league list, not only by the edge minimum
+        assert scan["competitions"] == ["POR1", "SCO1", "TUR1"]
