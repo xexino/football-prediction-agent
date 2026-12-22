@@ -211,7 +211,7 @@ def predict_upcoming(horizon_days: int = 7) -> dict:
             s.flush()
             out["predicted" if last is None else "revisions"] += 1
             already = s.scalar(select(func.count()).select_from(betting.EBBet).where(betting.EBBet.fixture_id == fx.id))
-            for c in betting.choose(betting.candidates(pred["markets"], snaps, quality, conf), already):
+            for c in betting.choose(betting.candidates(pred["markets"], snaps, quality, conf, comp=comp.code), already):
                 if betting.place(s, prediction=p, fixture=fx, cand=c, quality=quality):
                     out["bets"] += 1
     return out

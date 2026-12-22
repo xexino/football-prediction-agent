@@ -587,3 +587,30 @@ def test_name_twin_guards(db):
         s.get(Fixture, g).competition_id = s.get(Fixture, f).competition_id
         s.get(Fixture, f).home_team_id = s.scalars(select(Team).where(Team.name == "Union Berlin")).one().id
     assert merge_duplicates() == 0
+
+
+def test_league_betting_list_owner_decision():
+    """Owner decision 2026-12-22: bets only where the models predict best with enough data."""
+    from fil.config import BET_COMPETITIONS, league_reject
+
+    assert BET_COMPETITIONS == ("POR1", "SCO1", "TUR1") == _cfg.value.bet_competitions
+    assert league_reject("POR1") is None and league_reject("SCO1") is None and league_reject("TUR1") is None
+    assert "not in the betting list" in league_reject("ENG1")
+    assert league_reject(None) is None            # backtests pass no league: unchanged
+    assert league_reject("ENG1", ()) is None      # an empty list would mean every league
+
+
+def test_engine_a_no_bet_outside_league_list(db):
+    """A match in a league that is not on the betting list is still predicted and assessed, but never bet, and the
+    reason is recorded on every priced assessment."""
+    from fil import pipeline
+
+    fid = _league_with_upcoming(db)  # synthetic league is ENG1
+    pipeline.predict_upcoming(pipeline.get_engine(force=True))
+    with session_scope() as s:
+        p = s.scalars(select(Prediction).where(Prediction.fixture_id == fid)).one()
+        vas = s.scalars(select(ValueAssessment).where(ValueAssessment.prediction_id == p.id)).all()
+        assert vas and all(not v.qualifies for v in vas)
+        assert all(any("league ENG1 not in the betting list" in r for r in v.reject_reasons) for v in vas)
+        assert p.decision == "NO_BET"
+        assert s.scalars(select(VirtualBet)).all() == []

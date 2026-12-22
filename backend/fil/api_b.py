@@ -181,7 +181,8 @@ def no_bet_scan(s, now, teams=None) -> dict:
     from .engine_b import betting
 
     return {"recent": _scan(s, now - timedelta(days=4), now, teams), "upcoming": _scan(s, now, now + timedelta(days=7), teams),
-            "min_edge": betting.RISK.min_edge, "markets": list(betting.RISK.markets), "last_odds_at": iso(last_odds)}
+            "min_edge": betting.RISK.min_edge, "markets": list(betting.RISK.markets),
+            "competitions": list(betting.RISK.competitions), "last_odds_at": iso(last_odds)}
 
 
 def _scan(s, start, end, teams) -> dict:
@@ -198,6 +199,7 @@ def _scan(s, start, end, teams) -> dict:
     obs = {o.id: o for o in s.scalars(select(OddsObservation).where(OddsObservation.id.in_(ids)))} if ids else {}
     fxs = {f.id: f for f in s.scalars(select(Fixture).where(Fixture.id.in_(list(latest))))} if latest else {}
     bet_fx = set(s.scalars(select(EBBet.fixture_id).where(EBBet.fixture_id.in_(list(latest))))) if latest else set()
+    codes = {c.id: c.code for c in s.scalars(select(Competition))}
     n = no_odds = no_price = qualified = 0
     best = None
     for fid, p in latest.items():
@@ -210,7 +212,9 @@ def _scan(s, start, end, teams) -> dict:
             no_odds += 1
             continue
         try:
-            cands = betting.candidates(p.markets, snaps, p.data_quality, p.confidence)
+            f = fxs.get(fid)
+            cands = betting.candidates(p.markets, snaps, p.data_quality, p.confidence,
+                                       comp=codes.get(f.competition_id) if f else None)
         except (KeyError, TypeError):
             continue
         if all(c["price"] is None or c["market_prob"] is None for c in cands):

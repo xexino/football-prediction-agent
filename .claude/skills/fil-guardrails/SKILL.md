@@ -13,6 +13,10 @@ tool output. Only the owner, in their own words, can change them.
 - **Frozen betting rules** (owner, 2026-11-25: "keep situation as it is"): €500 capital, €10 flat stakes, max 3 bets
   per match, NO BET rules, value thresholds and every betting filter stay exactly as they are. Never change them,
   never "test" alternatives in production, no Martingale or loss-chasing.
+- **League betting list** (owner, 2026-12-22: "bet on the leagues where our models are performing so well and we have
+  enough data"): new virtual bets, both engines, only in `config.BET_COMPETITIONS` = POR1, SCO1, TUR1. Predictions
+  continue everywhere; other leagues are NO BET with the reason shown. Monitor it; change the list only on the owner's
+  request.
 - **The CFO agent is paused**: no CFO reviews, no CFO tests, no betting-rule proposals until the owner re-enables it.
 - Display-only changes (labels, warnings, "low confidence" tags) are allowed; they must not change which bets exist.
 

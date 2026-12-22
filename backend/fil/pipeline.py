@@ -148,7 +148,7 @@ def predict_upcoming(engine: Engine | None = None, horizon_days: int = HORIZON_D
                 team_news_available=bool(news))
             n_min = min(pred["n_home"], pred["n_away"])
             conf = confidence_score(q, pred["components"], n_min)
-            assessments = assess(pred, snaps, q, conf, n_min, bool(news), odds_age)
+            assessments = assess(pred, snaps, q, conf, n_min, bool(news), odds_age, comp=comp.code)
             probs = _renormalise(_clean(pred["markets"]))
             # ---------------------------------------------------------------- revision handling
             latest = s.scalars(select(Prediction).where(Prediction.fixture_id == fx.id)

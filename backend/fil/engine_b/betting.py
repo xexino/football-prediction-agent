@@ -12,6 +12,7 @@ from sqlalchemy import func, select
 
 from ..db import EBBankrollTransaction, EBBet, EBSettlement, Fixture, OddsObservation, log, session_scope
 from ..models.markets import devig, settle
+from ..config import BET_COMPETITIONS, league_reject
 from ..ingest import result_settleable
 from ..timeutil import utcnow
 
@@ -35,6 +36,7 @@ class RiskB:
     markets: tuple = ("OU25",)
     bet_books: tuple = ("B365", "PS", "BW")
     ref_books: tuple = ("BFE", "PS", "Avg")
+    competitions: tuple = BET_COMPETITIONS  # owner decision 2026-12-22 (see config.BET_COMPETITIONS)
 
 
 RISK = RiskB()
@@ -64,9 +66,12 @@ def _tx(s, kind, amount, bet_id, note):
     s.flush()
 
 
-def candidates(markets: dict, snaps: dict, quality: float, confidence: float, risk: RiskB = RISK) -> list[dict]:
-    """Evaluate every bettable selection; returns dicts with qualifies + reasons (also used by validation)."""
+def candidates(markets: dict, snaps: dict, quality: float, confidence: float, risk: RiskB = RISK,
+               comp: str | None = None) -> list[dict]:
+    """Evaluate every bettable selection; returns dicts with qualifies + reasons (also used by validation).
+    comp: competition code for the league betting list (None = not checked, as in validation)."""
     out = []
+    league = league_reject(comp, risk.competitions)
     specs = [("1X2", ("home", "draw", "away"), ("home", "draw", "away")), ("OU25", ("over", "under"), ("over25", "under25"))]
     for market, sels, cols in specs:
         if market not in risk.markets:
@@ -79,7 +84,7 @@ def candidates(markets: dict, snaps: dict, quality: float, confidence: float, ri
             p = mk[sel]
             price = getattr(bet, col) if bet else None
             q = fair[k] if fair else None
-            reasons = []
+            reasons = [league] if league else []
             if price is None:
                 reasons.append("no bookable price")
             if q is None:
