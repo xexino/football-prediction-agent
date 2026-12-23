@@ -34,7 +34,9 @@ export default function EngineB() {
         <Card title="Why so few selections? (replay of the unchanged rules)" className="">
           <p className="expl" style={{ maxWidth: "none" }}>{noBetLine("Next 7 days", data.no_bet_scan.upcoming, data.no_bet_scan.min_edge)}</p>
           <p className="expl" style={{ maxWidth: "none" }}>{noBetLine("Last 4 days", data.no_bet_scan.recent, data.no_bet_scan.min_edge)}</p>
-          <p className="muted" style={{ fontSize: 11 }}>Engine B bets only {data.no_bet_scan.markets.join(", ")} with a real bookmaker price and an edge of at least {(data.no_bet_scan.min_edge * 100).toFixed(0)}%{data.no_bet_scan.competitions?.length ? `, only in ${data.no_bet_scan.competitions.join(", ")} (owner decision 22 Dec 2026)` : ""}; NO BET is the normal outcome. Odds arrive about twice a week (latest {romeTime(data.no_bet_scan.last_odds_at)}).</p>
+          <p className="muted" style={{ fontSize: 11 }}>{data.no_bet_scan.strategy === "favourite"
+            ? `Engine B is the sure-favourite engine (owner decision 23 Dec 2026): it backs the 1X2 favourite when the bookmakers give it at least ${Math.round((data.no_bet_scan.fav_min_market_prob ?? 0.7) * 100)}% and the model agrees, flat stakes, one bet per match, stopping after a €${data.no_bet_scan.fav_stop_loss ?? 60} loss on these bets`
+            : `Engine B bets only ${data.no_bet_scan.markets.join(", ")} with a real bookmaker price and an edge of at least ${(data.no_bet_scan.min_edge * 100).toFixed(0)}%`}{data.no_bet_scan.competitions?.length ? `, only in ${data.no_bet_scan.competitions.join(", ")}` : ""}; NO BET is the normal outcome. Odds arrive about twice a week (latest {romeTime(data.no_bet_scan.last_odds_at)}).</p>
         </Card>
       )}
       <div className="grid g2" style={{ marginTop: 12 }}>
