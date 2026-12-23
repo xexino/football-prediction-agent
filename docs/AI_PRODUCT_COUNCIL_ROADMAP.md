@@ -260,3 +260,4 @@ Earlier items keep their IDs; the council IDs reference them, so no duplicate is
 | 2026-12-23 00:50 cycle | OK | healthy; 22 Dec POR1 both favourites correct; Engine B favourite strategy live (PR #96); first test 27 Dec POR1 |
 | 2026-12-23 06:50 cycle | OK | healthy; POR1 round 27 Dec predicted, odds not yet in; Porto–Nacional (model 85 %) is the likely first Engine B favourite bet |
 | 2026-12-23 12:50 cycle | OK | healthy; no new odds yet (last 22 Dec); no bets; no change |
+| 2026-12-23 18:50 cycle | OK | healthy; still no new odds (last 22 Dec); no bets; no change |
