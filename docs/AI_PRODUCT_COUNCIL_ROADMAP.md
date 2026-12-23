@@ -258,3 +258,4 @@ Earlier items keep their IDs; the council IDs reference them, so no duplicate is
 | 2026-12-22 18:50 cycle | NO CHANGE | healthy; 0 bets since league list (none qualified); SCO1 fixtures not yet published; TUR1 on break |
 | 2026-12-23 owner decision | IMPLEMENTED | Engine B = sure-favourite engine (POR1/SCO1/TUR1, market ≥ 70 % & model ≥ 65 %, no edge minimum, flat €10, 1 per match, stop at −€60, review at 50 bets); backtest +3.0 % ROI, CI [−0.6, +6.4], n=547 |
 | 2026-12-23 00:50 cycle | OK | healthy; 22 Dec POR1 both favourites correct; Engine B favourite strategy live (PR #96); first test 27 Dec POR1 |
+| 2026-12-23 06:50 cycle | OK | healthy; POR1 round 27 Dec predicted, odds not yet in; Porto–Nacional (model 85 %) is the likely first Engine B favourite bet |
