@@ -167,7 +167,7 @@ def test_engine_b_rejects_corrupt_reference_odds():
                 setattr(self, k, kw.get(k))
     markets = {"1X2": {"home": 0.4, "draw": 0.3, "away": 0.3}, "OU25": {"over": 0.62, "under": 0.38}}
     snaps = {"B365": O("B365", over25=2.0, under25=1.8), "BFE": O("BFE", over25=1.2, under25=1.3)}  # corrupt ref
-    c = candidates(markets, snaps, 90, 90, RiskB(markets=("OU25",)))
+    c = candidates(markets, snaps, 90, 90, RiskB(markets=("OU25",), strategy="value"))
     assert not any(x["qualifies"] for x in c)
     assert any("data error" in r for x in c for r in x["reasons"])
 
@@ -404,10 +404,73 @@ def test_engine_b_bets_only_in_league_list():
     markets = {"1X2": {"home": 0.4, "draw": 0.3, "away": 0.3}, "OU25": {"over": 0.60, "under": 0.40}}
     snaps = {"B365": O("B365", over25=2.10, under25=1.80), "PS": O("PS", over25=2.10, under25=1.80)}
     assert RISK.competitions == ("POR1", "SCO1", "TUR1")
-    allowed = candidates(markets, snaps, 90, 90, comp="POR1")
+    V = RiskB(strategy="value")  # the league list applies to both strategies; checked here on the O/U 2.5 rules
+    allowed = candidates(markets, snaps, 90, 90, V, comp="POR1")
     assert any(c["qualifies"] for c in allowed)                       # same selection qualifies in POR1 ...
-    blocked = candidates(markets, snaps, 90, 90, comp="ENG1")
+    blocked = candidates(markets, snaps, 90, 90, V, comp="ENG1")
     assert not any(c["qualifies"] for c in blocked)                   # ... but never in ENG1
     assert all(any("not in the betting list" in r for r in c["reasons"]) for c in blocked)
-    assert any(c["qualifies"] for c in candidates(markets, snaps, 90, 90))  # no league given (validation): unchanged
-    assert any(c["qualifies"] for c in candidates(markets, snaps, 90, 90, RiskB(competitions=()), comp="ENG1"))
+    assert any(c["qualifies"] for c in candidates(markets, snaps, 90, 90, V))  # no league given (validation): unchanged
+    assert any(c["qualifies"] for c in candidates(markets, snaps, 90, 90, RiskB(competitions=(), strategy="value"), comp="ENG1"))
+
+
+class _Odds:
+    def __init__(self, bk, id=1, **kw):
+        self.bookmaker, self.id = bk, id
+        for k in ("home", "draw", "away", "over25", "under25"):
+            setattr(self, k, kw.get(k))
+
+
+def _fav_snaps(home=1.30, draw=5.5, away=10.0):
+    return {"B365": _Odds("B365", 1, home=home, draw=draw, away=away), "PS": _Odds("PS", 2, home=home, draw=draw, away=away)}
+
+
+def test_engine_b_sure_favourite_strategy():
+    """Owner decision 2026-12-23: Engine B backs the 1X2 favourite when market >= 70 % and model >= 65 %, without the
+    minimum-edge rule; the league list, data checks and the odds floor still apply."""
+    from fil.engine_b.betting import RISK, candidates
+
+    assert RISK.strategy == "favourite" and RISK.fav_min_market_prob == 0.70 and RISK.fav_stop_loss == 60.0
+    mk = {"1X2": {"home": 0.72, "draw": 0.17, "away": 0.11}, "OU25": {"over": 0.5, "under": 0.5}}
+    c = candidates(mk, _fav_snaps(), 80, 70, comp="POR1")
+    q = [x for x in c if x["qualifies"]]
+    assert len(q) == 1 and q[0]["selection"] == "home" and q[0]["market"] == "1X2" and q[0]["price"] == 1.30
+    assert q[0]["ev"] < 0.03  # would fail the old +3 % edge rule: the favourite is bet anyway
+    weak_model = {"1X2": {"home": 0.60, "draw": 0.22, "away": 0.18}}
+    assert not any(x["qualifies"] for x in candidates(weak_model, _fav_snaps(), 80, 70, comp="POR1"))
+    assert not any(x["qualifies"] for x in candidates(mk, _fav_snaps(home=1.75, draw=3.8, away=4.6), 80, 70, comp="POR1"))
+    assert not any(x["qualifies"] for x in candidates(mk, _fav_snaps(home=1.10, draw=9.0, away=21.0), 80, 70, comp="POR1"))
+    assert not any(x["qualifies"] for x in candidates(mk, _fav_snaps(), 80, 70, comp="ENG1"))  # league list
+    assert not any(x["qualifies"] for x in candidates(mk, _fav_snaps(), 40, 70, comp="POR1"))  # data quality
+
+
+def test_engine_b_favourite_one_per_match_and_stop_loss(db):
+    from datetime import timedelta
+    from sqlalchemy import select
+    from fil.db import EBBet, EBModelVersion, EBPrediction, Fixture, session_scope
+    from fil.engine_b import betting
+    from fil.timeutil import utcnow
+    from tests.test_system import _league_with_upcoming
+
+    fid = _league_with_upcoming(db)
+    mk = {"1X2": {"home": 0.72, "draw": 0.17, "away": 0.11}}
+    with session_scope() as s:
+        betting.ensure_bankroll(s)
+        fx = s.get(Fixture, fid)
+        mv = EBModelVersion(name="eb", version="0", description="", params={}, features=[]); s.add(mv); s.flush()
+        p = EBPrediction(fixture_id=fid, model_version_id=mv.id, created_at=utcnow(), kickoff_utc=fx.kickoff_utc,
+                         data_cutoff=utcnow(), revision=0, markets=mk, score_matrix=[], features={}, confidence=70,
+                         data_quality=80, unavailable={}, report={}, inputs_hash="h")
+        s.add(p); s.flush()
+        cand = next(c for c in betting.candidates(mk, _fav_snaps(), 80, 70, comp="POR1") if c["qualifies"])
+        b = betting.place(s, prediction=p, fixture=fx, cand=cand, quality=80)
+        assert b is not None and b.reason.startswith("sure favourite") and b.stake == betting.RISK.stake
+        assert betting.place(s, prediction=p, fixture=fx, cand=cand, quality=80) is None  # one favourite bet per match
+        # stop-loss: six settled €10 favourite losses = -€60 -> no new favourite bet anywhere
+        b.status, b.profit = "lost", -60.0
+        s.flush()
+        fx2 = Fixture(competition_id=fx.competition_id, season=fx.season, home_team_id=fx.away_team_id,
+                      away_team_id=fx.home_team_id, kickoff_utc=fx.kickoff_utc + timedelta(days=3),
+                      match_date=(fx.kickoff_utc + timedelta(days=3)).date(), status="scheduled")
+        s.add(fx2); s.flush()
+        assert betting.place(s, prediction=p, fixture=fx2, cand=cand, quality=80) is None

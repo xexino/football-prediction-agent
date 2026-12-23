@@ -37,6 +37,17 @@ class RiskB:
     bet_books: tuple = ("B365", "PS", "BW")
     ref_books: tuple = ("BFE", "PS", "Avg")
     competitions: tuple = BET_COMPETITIONS  # owner decision 2026-12-22 (see config.BET_COMPETITIONS)
+    # Owner decision 2026-12-23 ("reduce guardrails for one engine … if we are so sure of a game result bet";
+    # "I take responsibility"): Engine B is the SURE-FAVOURITE engine. It backs the 1X2 favourite when the de-vigged
+    # market gives it >= 70 % and the model agrees (>= 65 %), with no minimum-edge rule. Evidence (3 seasons,
+    # closing prices, B365): POR1/SCO1/TUR1 favourites >= 70 % -> 547 bets, 84.6 % won, ROI +3.0 %
+    # (95 % CI -0.6 %..+6.4 %): promising, not proven. Engine A stays the strict value engine.
+    # Limits set by the council: flat stake, one favourite bet per match, stop after a €60 loss on these bets.
+    strategy: str = "favourite"          # "favourite" (owner 2026-12-23) or "value" (the previous O/U 2.5 rules)
+    fav_min_market_prob: float = 0.70
+    fav_min_model_prob: float = 0.65
+    fav_min_odds: float = 1.15
+    fav_stop_loss: float = 60.0          # stop placing favourite bets once their settled P&L reaches -€60
 
 
 RISK = RiskB()
@@ -70,8 +81,10 @@ def candidates(markets: dict, snaps: dict, quality: float, confidence: float, ri
                comp: str | None = None) -> list[dict]:
     """Evaluate every bettable selection; returns dicts with qualifies + reasons (also used by validation).
     comp: competition code for the league betting list (None = not checked, as in validation)."""
-    out = []
     league = league_reject(comp, risk.competitions)
+    if risk.strategy == "favourite":
+        return favourite_candidates(markets, snaps, quality, confidence, risk, league)
+    out = []
     specs = [("1X2", ("home", "draw", "away"), ("home", "draw", "away")), ("OU25", ("over", "under"), ("over25", "under25"))]
     for market, sels, cols in specs:
         if market not in risk.markets:
@@ -118,6 +131,59 @@ def candidates(markets: dict, snaps: dict, quality: float, confidence: float, ri
     return out
 
 
+FAV_TAG = "sure favourite"
+
+
+def favourite_candidates(markets: dict, snaps: dict, quality: float, confidence: float, risk: RiskB = RISK,
+                         league: str | None = None) -> list[dict]:
+    """Owner decision 2026-12-23: the 1X2 favourite when market >= 70 % and model >= 65 % (no edge minimum)."""
+    cols = ("home", "draw", "away")
+    ref = next((snaps[b] for b in risk.ref_books if b in snaps and all(getattr(snaps[b], c) for c in cols)), None)
+    bet = next((snaps[b] for b in risk.bet_books if b in snaps and all(getattr(snaps[b], c) for c in cols)), None)
+    fair = devig([getattr(ref, c) for c in cols]) if ref else None
+    mk = (markets or {}).get("1X2")
+    out = []
+    for k, sel in ((0, "home"), (2, "away")):
+        p = mk[sel] if mk else None
+        q = fair[k] if fair else None
+        price = getattr(bet, sel) if bet else None
+        reasons = [league] if league else []
+        if mk is None:
+            reasons.append("no model 1X2 probability")
+        if price is None:
+            reasons.append("no bookable price")
+        if q is None:
+            reasons.append("no market reference")
+        if ref is not None:
+            ovr = sum(1 / getattr(ref, c) for c in cols) - 1
+            if ovr < -0.02 or ovr > 0.15:
+                reasons.append(f"reference margin {ovr:.0%} implausible (data error)")
+        if bet is not None and q is not None and abs(devig([getattr(bet, c) for c in cols])[k] - q) > 0.06:
+            reasons.append("bookmaker and reference prices disagree (possible data error)")
+        if q is not None and q < risk.fav_min_market_prob:
+            reasons.append(f"market favourite probability {q:.0%} < {risk.fav_min_market_prob:.0%}")
+        if p is not None and p < risk.fav_min_model_prob:
+            reasons.append(f"model probability {p:.0%} < {risk.fav_min_model_prob:.0%} (model does not agree)")
+        if price is not None and price < risk.fav_min_odds:
+            reasons.append(f"odds {price:.2f} < {risk.fav_min_odds}")
+        if quality < risk.min_quality:
+            reasons.append(f"data quality {quality:.0f} < {risk.min_quality:.0f}")
+        if confidence < risk.min_confidence:
+            reasons.append(f"confidence {confidence:.0f} < {risk.min_confidence:.0f}")
+        ev = q * price - 1 if (q is not None and price) else None
+        out.append({"market": "1X2", "selection": sel, "line": None, "price": price,
+                    "bookmaker": bet.bookmaker if bet else None, "odds_observation_id": bet.id if bet else None,
+                    "model_prob": p, "market_prob": q, "conservative_prob": q, "ev": ev if ev is not None else 0.0,
+                    "qualifies": not reasons, "reasons": reasons, "strategy": "favourite"})
+    return out
+
+
+def favourite_pnl(s) -> float:
+    """Settled profit of the sure-favourite bets (identified by their recorded reason)."""
+    return float(s.scalar(select(func.coalesce(func.sum(EBBet.profit), 0)).where(
+        EBBet.reason.like(f"{FAV_TAG}%"), EBBet.status.in_(("won", "lost", "void")))) or 0)
+
+
 def choose(cands: list[dict], already: int, risk: RiskB = RISK) -> list[dict]:
     """Best edge first; at most one selection per market; respects the per-match limit."""
     chosen, used = [], set()
@@ -139,12 +205,23 @@ def place(s, *, prediction, fixture, cand: dict, quality: float) -> EBBet | None
     exposure = s.scalar(select(func.coalesce(func.sum(EBBet.stake), 0)).where(EBBet.created_at >= day)) or 0
     if exposure + RISK.stake > RISK.max_daily_exposure or balance(s) < RISK.stake:
         return None
+    fav = cand.get("strategy") == "favourite"
+    if fav:
+        if s.scalar(select(func.count(EBBet.id)).where(EBBet.fixture_id == fixture.id, EBBet.reason.like(f"{FAV_TAG}%"))):
+            return None  # one favourite bet per match
+        if favourite_pnl(s) <= -RISK.fav_stop_loss:
+            log("WARNING", "engine_b", f"sure-favourite stop-loss reached (settled P&L <= -€{RISK.fav_stop_loss:.0f}): no new favourite bets")
+            return None
+        why = (f"{FAV_TAG}: market {cand['market_prob']:.1%}, model {cand['model_prob']:.1%} @ {cand['price']:.2f} "
+               f"({cand['bookmaker']})")
+    else:
+        why = (f"edge {cand['ev']:+.1%}: model {cand['model_prob']:.1%} vs market {cand['market_prob']:.1%} "
+               f"@ {cand['price']:.2f} ({cand['bookmaker']})")
     b = EBBet(prediction_id=prediction.id, fixture_id=fixture.id, model_version_id=prediction.model_version_id,
               mode="prematch", market=cand["market"], selection=cand["selection"], line=cand["line"], price=cand["price"],
               bookmaker=cand["bookmaker"], odds_observation_id=cand["odds_observation_id"], stake=RISK.stake,
               model_prob=cand["model_prob"], market_prob=cand["market_prob"], ev=cand["ev"],
-              reason=f"edge {cand['ev']:+.1%}: model {cand['model_prob']:.1%} vs market {cand['market_prob']:.1%} "
-                     f"@ {cand['price']:.2f} ({cand['bookmaker']})", data_quality=quality,
+              reason=why, data_quality=quality,
               created_at=now, kickoff_utc=fixture.kickoff_utc)
     s.add(b)
     s.flush()

@@ -480,6 +480,7 @@ def test_engine_b_no_bet_scan_replays_unchanged_rules(db, monkeypatch):
     # the synthetic league is ENG1; this test is about the edge scan, so ENG1 is put on the betting list here
     # (the league list itself is covered by test_engine_b_no_bet_scan_applies_league_list)
     monkeypatch.setattr(betting.RISK, "competitions", ("ENG1",))
+    monkeypatch.setattr(betting.RISK, "strategy", "value")  # this test covers the O/U 2.5 value scan
 
     fid = _league_with_upcoming(db)
     now = utcnow()

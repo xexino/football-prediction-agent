@@ -127,7 +127,7 @@ def run(start: datetime | None = None, end: datetime | None = None, step_days: i
                 # Engine B strategy with its own live risk rules
                 if snaps:
                     from ..quality import _lin  # noqa: F401  (keeps import graph explicit)
-                    cands = betting.candidates(pb["markets"], snaps, quality=80.0, confidence=70.0)
+                    cands = betting.candidates(pb["markets"], snaps, quality=80.0, confidence=70.0, risk=betting.RiskB(strategy="value"))
                     for c in betting.choose(cands, 0):
                         outcome, payout, _ = settle(c["market"], c["selection"], c["line"], c["price"], 1.0,
                                                     r["y_h_goals"], r["y_a_goals"])

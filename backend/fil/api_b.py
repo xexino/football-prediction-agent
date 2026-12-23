@@ -182,7 +182,9 @@ def no_bet_scan(s, now, teams=None) -> dict:
 
     return {"recent": _scan(s, now - timedelta(days=4), now, teams), "upcoming": _scan(s, now, now + timedelta(days=7), teams),
             "min_edge": betting.RISK.min_edge, "markets": list(betting.RISK.markets),
-            "competitions": list(betting.RISK.competitions), "last_odds_at": iso(last_odds)}
+            "competitions": list(betting.RISK.competitions), "strategy": betting.RISK.strategy,
+            "fav_min_market_prob": betting.RISK.fav_min_market_prob, "fav_stop_loss": betting.RISK.fav_stop_loss,
+            "last_odds_at": iso(last_odds)}
 
 
 def _scan(s, start, end, teams) -> dict:
