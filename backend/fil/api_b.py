@@ -12,6 +12,7 @@ from sqlalchemy import func, select
 from .db import (ModelVersion, Competition, DataSource, EBBankrollTransaction, EBBet, EBEvaluation, EBLiveEvent, EBLiveSnapshot,
                  EBModelVersion, EBPrediction, EBSettlement, EBValidationRun, Fixture, OddsObservation, Prediction, Team,
                  session_scope)
+from .config import league_reject
 from .engine_b.features import MIN_HISTORY
 from .ingest import awaiting_confirmation
 from .timeutil import iso, rome, utcnow
@@ -202,10 +203,13 @@ def _scan(s, start, end, teams) -> dict:
     fxs = {f.id: f for f in s.scalars(select(Fixture).where(Fixture.id.in_(list(latest))))} if latest else {}
     bet_fx = set(s.scalars(select(EBBet.fixture_id).where(EBBet.fixture_id.in_(list(latest))))) if latest else set()
     codes = {c.id: c.code for c in s.scalars(select(Competition))}
-    n = no_odds = no_price = qualified = 0
+    n = no_odds = no_price = qualified = in_leagues = 0
     best = None
+    blocked = []  # favourite strategy: big favourites in the betting leagues that a rule other than the league stopped
     for fid, p in latest.items():
         n += 1
+        code = codes.get(fxs[fid].competition_id) if fid in fxs else None
+        in_leagues += league_reject(code, betting.RISK.competitions) is None
         snaps = {}
         for i in (p.features or {}).get("_odds_ids", []):
             if i in obs:
@@ -214,15 +218,20 @@ def _scan(s, start, end, teams) -> dict:
             no_odds += 1
             continue
         try:
-            f = fxs.get(fid)
-            cands = betting.candidates(p.markets, snaps, p.data_quality, p.confidence,
-                                       comp=codes.get(f.competition_id) if f else None)
+            cands = betting.candidates(p.markets, snaps, p.data_quality, p.confidence, comp=code)
         except (KeyError, TypeError):
             continue
         if all(c["price"] is None or c["market_prob"] is None for c in cands):
             no_price += 1
             continue
         qualified += any(c["qualifies"] for c in cands)
+        if betting.RISK.strategy == "favourite" and league_reject(code, betting.RISK.competitions) is None:
+            f = fxs[fid]
+            blocked += [{"match": f"{teams.get(f.home_team_id)} – {teams.get(f.away_team_id)}", "selection": c["selection"],
+                         "price": c["price"], "market_prob": round(float(c["market_prob"]), 4), "reasons": c["reasons"],
+                         "kickoff_utc": iso(f.kickoff_utc)}
+                        for c in cands if not c["qualifies"] and c["market_prob"] is not None
+                        and c["market_prob"] >= betting.RISK.fav_min_market_prob]
         for c in cands:
             only_edge = all(r.startswith("edge ") for r in c["reasons"])  # blocked by nothing but the edge minimum
             if c["ev"] is not None and only_edge and (best is None or c["ev"] > best["ev"]):
@@ -232,7 +241,8 @@ def _scan(s, start, end, teams) -> dict:
                         "kickoff_utc": iso(f.kickoff_utc)}
     return {"matches": n, "without_odds": no_odds,
             "without_ou_price": no_price, "priced": n - no_odds - no_price, "qualified": qualified,
-            "with_selection": len(bet_fx), "best_clean_edge": best}
+            "with_selection": len(bet_fx), "best_clean_edge": best, "in_betting_leagues": in_leagues,
+            "blocked_favourites": sorted(blocked, key=lambda b: b["kickoff_utc"])[:5]}
 
 
 @router.get("/api/engine_b/performance")

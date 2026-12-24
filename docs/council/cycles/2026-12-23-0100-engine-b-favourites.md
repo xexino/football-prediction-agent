@@ -1,5 +1,9 @@
 # Owner decision and council: Engine B becomes the "sure-favourite" engine (23 Dec 2026)
 
+> **Correction (24 Dec 2026):** the +3.0 % below came from a script that did not match the live rule: it had no 1.15
+> odds floor, another reference-bookmaker order and another way of removing the margin. With the engine's own code the
+> result is **+2.2 %, 95 % CI [−2.0, +6.4], 462 bets, 81.4 % won**. See `2026-12-24-1850-cycle.md`.
+
 ## The owner, in their own words
 - "reduce guardrails for one engine for betting even for low margin if we are so sure of a game result bet"
 - Then: "I take responsibility, take whatever it should be done … I want to see profits"

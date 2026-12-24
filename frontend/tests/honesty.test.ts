@@ -57,6 +57,18 @@ test("Engine B no-bet line explains the rule that blocked it", async () => {
     "0 cleared the +3.0% minimum edge (best: Tottenham – Fulham, under 2.5 @ 2.10, edge -2.3%).");
   assert.match(noBetLine("Last 4 days", { ...w, qualified: 2, without_odds: 0 }, 0.03), /2 cleared the \+3\.0% minimum edge\.$/);
 });
+test("Engine B sure-favourite line has no edge minimum and names blocked favourites", async () => {
+  const { favouriteLine } = await import("../src/lib/honesty.ts");
+  assert.equal(favouriteLine("Next 7 days", undefined), "Next 7 days: no matches with an Engine B prediction.");
+  const w = { matches: 121, without_odds: 25, without_ou_price: 0, priced: 96, qualified: 2, with_selection: 2,
+    best_clean_edge: null, in_betting_leagues: 13,
+    blocked_favourites: [{ match: "Porto – Nacional", selection: "home", price: 1.08, market_prob: 0.878, reasons: ["odds 1.08 < 1.15"] }] };
+  const line = favouriteLine("Next 7 days", w);
+  assert.equal(line, "Next 7 days: 121 matches checked, 13 in the betting leagues, 25 without bookmaker odds yet; " +
+    "2 meet the sure-favourite rule. Big favourites not backed: Porto – Nacional (odds 1.08 < 1.15).");
+  assert.doesNotMatch(line, /edge|over\/under/);
+  assert.match(favouriteLine("Last 4 days", { ...w, qualified: 1, blocked_favourites: [] }), /1 meets the sure-favourite rule\.$/);
+});
 test("Engine A shows the EV its rule used, and flags a model-only EV below zero", async () => {
   const { ruleEv } = await import("../src/lib/honesty.ts");
   assert.deepEqual(ruleEv({ ev: -0.0356, ev_rule: 0.0253 }), { ev: 0.0253, modelDisagrees: true });

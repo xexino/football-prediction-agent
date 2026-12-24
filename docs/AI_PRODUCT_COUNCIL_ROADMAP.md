@@ -264,3 +264,4 @@ Earlier items keep their IDs; the council IDs reference them, so no duplicate is
 | 2026-12-24 00:50 cycle | OK | healthy; football-data has not yet published the 27 Dec POR1 odds (source checked); no bets; no change |
 | 2026-12-24 06:50 cycle | OK | healthy; POR1 odds still unpublished at source; no bets; no change |
 | 2026-12-24 12:50 cycle | OK | healthy; closing odds for 22–23 Dec stored; POR1 27 Dec pre-match odds not yet published; no bets |
+| 2026-12-24 18:50 cycle | IMPLEMENTED | first two sure-favourite bets open (Celtic @ 1.20, Rangers @ 1.30); Engine B page text fixed for the current rule; corrections: backtest ROI is +2.2 % (CI −2.0..+6.4), not +3.0 %, and Porto–Nacional (1.08) is below the odds floor |

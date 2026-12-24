@@ -62,7 +62,19 @@ export function awaitingText(a: AwaitingConfirmation): string | null {
 /** Display only (council 2026-12-03 06:50): plain-language reason Engine B placed few or no selections, from the
  *  backend replay of its UNCHANGED rules (performance.no_bet_scan). */
 export type ScanWindow = { matches: number; without_odds: number; without_ou_price: number; priced: number; qualified: number;
-  with_selection: number; best_clean_edge: { ev: number; selection: string; price: number; match: string } | null };
+  with_selection: number; best_clean_edge: { ev: number; selection: string; price: number; match: string } | null;
+  in_betting_leagues?: number;
+  blocked_favourites?: { match: string; selection: string; price: number | null; market_prob: number; reasons: string[] }[] };
+/** Same line for the sure-favourite strategy (owner decision 2026-12-23): there is no edge minimum and no O/U price. */
+export function favouriteLine(label: string, w: ScanWindow | undefined): string {
+  if (!w || !w.matches) return `${label}: no matches with an Engine B prediction.`;
+  const parts = [`${label}: ${w.matches} match${w.matches === 1 ? "" : "es"} checked`];
+  if (w.in_betting_leagues !== undefined) parts.push(`${w.in_betting_leagues} in the betting leagues`);
+  if (w.without_odds) parts.push(`${w.without_odds} without bookmaker odds yet`);
+  const tail = `${w.qualified} meet${w.qualified === 1 ? "s" : ""} the sure-favourite rule`;
+  const blocked = (w.blocked_favourites ?? []).map((b) => `${b.match} (${b.reasons.join("; ")})`);
+  return `${parts.join(", ")}; ${tail}.${blocked.length ? ` Big favourites not backed: ${blocked.join(", ")}.` : ""}`;
+}
 export function noBetLine(label: string, w: ScanWindow | undefined, minEdge: number): string {
   if (!w || !w.matches) return `${label}: no matches with an Engine B prediction.`;
   const e = (x: number) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(1)}%`;
