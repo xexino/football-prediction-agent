@@ -263,3 +263,4 @@ Earlier items keep their IDs; the council IDs reference them, so no duplicate is
 | 2026-12-23 18:50 cycle | OK | healthy; still no new odds (last 22 Dec); no bets; no change |
 | 2026-12-24 00:50 cycle | OK | healthy; football-data has not yet published the 27 Dec POR1 odds (source checked); no bets; no change |
 | 2026-12-24 06:50 cycle | OK | healthy; POR1 odds still unpublished at source; no bets; no change |
+| 2026-12-24 12:50 cycle | OK | healthy; closing odds for 22–23 Dec stored; POR1 27 Dec pre-match odds not yet published; no bets |
