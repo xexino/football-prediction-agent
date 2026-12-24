@@ -2,7 +2,7 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 import { useApi } from "../../hooks";
 import { Card, Loading, Stat, Status, cls, eur, num, pct, romeTime, spct, tooltipStyle } from "../../ui";
 import { SubNav } from "./common";
-import { awaitingText, noBetLine, sampleNote, smallSample } from "../../lib/honesty";
+import { awaitingText, favouriteLine, noBetLine, sampleNote, smallSample } from "../../lib/honesty";
 
 function Perf({ data, label }: { data: Record<string, any>; label: string }) {
   const rows = Object.entries(data || {});
@@ -31,9 +31,9 @@ export default function EngineB() {
         <Stat label="Predictions" value={data.predictions_total} delta="pre-match, immutable" />
       </div>
       {data.no_bet_scan && (
-        <Card title="Why so few selections? (replay of the unchanged rules)" className="">
-          <p className="expl" style={{ maxWidth: "none" }}>{noBetLine("Next 7 days", data.no_bet_scan.upcoming, data.no_bet_scan.min_edge)}</p>
-          <p className="expl" style={{ maxWidth: "none" }}>{noBetLine("Last 4 days", data.no_bet_scan.recent, data.no_bet_scan.min_edge)}</p>
+        <Card title="Why so few selections? (replay of the current rules)" className="">
+          <p className="expl" style={{ maxWidth: "none" }}>{data.no_bet_scan.strategy === "favourite" ? favouriteLine("Next 7 days", data.no_bet_scan.upcoming) : noBetLine("Next 7 days", data.no_bet_scan.upcoming, data.no_bet_scan.min_edge)}</p>
+          <p className="expl" style={{ maxWidth: "none" }}>{data.no_bet_scan.strategy === "favourite" ? favouriteLine("Last 4 days", data.no_bet_scan.recent) : noBetLine("Last 4 days", data.no_bet_scan.recent, data.no_bet_scan.min_edge)}</p>
           <p className="muted" style={{ fontSize: 11 }}>{data.no_bet_scan.strategy === "favourite"
             ? `Engine B is the sure-favourite engine (owner decision 23 Dec 2026): it backs the 1X2 favourite when the bookmakers give it at least ${Math.round((data.no_bet_scan.fav_min_market_prob ?? 0.7) * 100)}% and the model agrees, flat stakes, one bet per match, stopping after a €${data.no_bet_scan.fav_stop_loss ?? 60} loss on these bets`
             : `Engine B bets only ${data.no_bet_scan.markets.join(", ")} with a real bookmaker price and an edge of at least ${(data.no_bet_scan.min_edge * 100).toFixed(0)}%`}{data.no_bet_scan.competitions?.length ? `, only in ${data.no_bet_scan.competitions.join(", ")}` : ""}; NO BET is the normal outcome. Odds arrive about twice a week (latest {romeTime(data.no_bet_scan.last_odds_at)}).</p>
@@ -58,7 +58,7 @@ export default function EngineB() {
         </div>
         <h3 style={{ marginTop: 10 }}>Simulated strategy (Engine B rules, historical)</h3>
         <Perf data={{ "All markets": v.strategy_engine_b, ...Object.fromEntries(Object.entries(v.strategy_engine_b_by_market || {}).map(([k, x]) => [k, x])) }} label="Segment" />
-        <p className="muted" style={{ fontSize: 11 }}>95% ROI intervals: {Object.entries(v.strategy_engine_b_by_market || {}).map(([k, x]: any) => `${k} ${x.roi_95ci ? `${spct(x.roi_95ci[0])}…${spct(x.roi_95ci[1])}` : "n/a"}`).join(" · ")}. Engine B 1X2 selections are disabled because this interval was entirely negative. {v.note}</p>
+        <p className="muted" style={{ fontSize: 11 }}>95% ROI intervals: {Object.entries(v.strategy_engine_b_by_market || {}).map(([k, x]: any) => `${k} ${x.roi_95ci ? `${spct(x.roi_95ci[0])}…${spct(x.roi_95ci[1])}` : "n/a"}`).join(" · ")}. This validation measures the earlier value (edge) rules, not the sure-favourite rule used since 23 Dec 2026; edge-based 1X2 selections were dropped because their interval was entirely negative. {v.note}</p>
       </Card>}
       <div className="grid g2">
         <Card title="By market"><Perf data={data.by_market} label="Market" /></Card>

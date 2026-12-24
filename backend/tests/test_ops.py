@@ -4,7 +4,7 @@ from datetime import timedelta
 
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from fil.db import BankrollTransaction, DataSource, Fixture, JobRun, Prediction, VirtualBet, session_scope
 from fil.ingest import ingest_records, validate
@@ -558,3 +558,38 @@ def test_engine_b_no_bet_scan_applies_league_list(db):
         assert up["priced"] == 1 and up["qualified"] == 0
         assert up["best_clean_edge"] is None  # blocked by the league list, not only by the edge minimum
         assert scan["competitions"] == ["POR1", "SCO1", "TUR1"]
+
+
+def test_engine_b_scan_names_big_favourite_blocked_by_price(db, monkeypatch):
+    """Council 2026-12-24: the page said "cleared the +3.0% minimum edge" for a strategy without an edge minimum, and
+    never told the owner why a huge favourite (Porto @ 1.08, below the 1.15 floor) gets no bet. Display only."""
+    from fil import api_b
+    from fil.db import EBBet, EBModelVersion, EBPrediction, OddsObservation
+    from fil.engine_b import betting
+
+    fid = _league_with_upcoming(db)  # an ENG1 fixture
+    now = utcnow()
+    with session_scope() as s:
+        ko = s.get(Fixture, fid).kickoff_utc
+        mv = EBModelVersion(name="eb-test", version="0", description="", params={}, features=[])
+        s.add(mv); s.flush()
+        ids = []
+        for bk in ("B365", "BFE"):
+            o = OddsObservation(fixture_id=fid, source="football_data_uk", bookmaker=bk, kind="pre_match",
+                                retrieved_at=now - timedelta(hours=1), source_url="test", is_current=True,
+                                home=1.08, draw=11.0, away=19.0, content_hash=f"h-{bk}")
+            s.add(o); s.flush(); ids.append(o.id)
+        s.add(EBPrediction(fixture_id=fid, model_version_id=mv.id, created_at=now, kickoff_utc=ko, data_cutoff=now,
+                           revision=0, markets={"1X2": {"home": 0.87, "draw": 0.09, "away": 0.04}}, score_matrix=[],
+                           features={"_odds_ids": ids}, confidence=90, data_quality=100, unavailable={}, report={},
+                           inputs_hash="x0"))
+        s.flush()
+        window = lambda: api_b.no_bet_scan(s, now)["upcoming" if ko >= now else "recent"]  # noqa: E731
+        up = window()  # ENG1 is not a betting league: nothing to explain there
+        assert up["in_betting_leagues"] == 0 and up["blocked_favourites"] == []
+        monkeypatch.setattr(betting.RISK, "competitions", ("ENG1",))
+        up = window()
+        assert up["in_betting_leagues"] == 1 and up["qualified"] == 0
+        [b] = up["blocked_favourites"]
+        assert b["selection"] == "home" and b["price"] == 1.08 and b["reasons"] == ["odds 1.08 < 1.15"]
+        assert s.scalar(select(func.count(EBBet.id))) == 0  # the scan never places anything

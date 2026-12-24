@@ -40,8 +40,9 @@ class RiskB:
     # Owner decision 2026-12-23 ("reduce guardrails for one engine … if we are so sure of a game result bet";
     # "I take responsibility"): Engine B is the SURE-FAVOURITE engine. It backs the 1X2 favourite when the de-vigged
     # market gives it >= 70 % and the model agrees (>= 65 %), with no minimum-edge rule. Evidence (3 seasons,
-    # closing prices, B365): POR1/SCO1/TUR1 favourites >= 70 % -> 547 bets, 84.6 % won, ROI +3.0 %
-    # (95 % CI -0.6 %..+6.4 %): promising, not proven. Engine A stays the strict value engine.
+    # closing prices, this code's own rules; scripts/research/sure_favourite_backtest.py): 462 bets, 81.4 % won,
+    # ROI +2.2 % (95 % CI -2.0 %..+6.4 %); the model >= 65 % condition is not backtested. Promising, not proven.
+    # Engine A stays the strict value engine.
     # Limits set by the council: flat stake, one favourite bet per match, stop after a €60 loss on these bets.
     strategy: str = "favourite"          # "favourite" (owner 2026-12-23) or "value" (the previous O/U 2.5 rules)
     fav_min_market_prob: float = 0.70
