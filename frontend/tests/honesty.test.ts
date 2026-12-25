@@ -76,3 +76,10 @@ test("Engine A shows the EV its rule used, and flags a model-only EV below zero"
   assert.deepEqual(ruleEv({ ev: 0.2 }), { ev: 0.2, modelDisagrees: false });   // older export without ev_rule
   assert.deepEqual(ruleEv({}), { ev: null, modelDisagrees: false });
 });
+test("injury counts never claim that an unlisted club is fully fit", async () => {
+  const { availabilityText } = await import("../src/lib/honesty.ts");
+  assert.equal(availabilityText(null), "not listed in the report");
+  assert.equal(availabilityText({ out: 3, doubtful: 1, suspended: 0, positions: { out: { DEF: 2, FWD: 1 } }, source_url: "x" }),
+    "3 out, 1 doubtful (out: 2 DEF, 1 FWD)");
+  assert.match(availabilityText({ out: 0, doubtful: 0, suspended: 2, source_url: "x" }), /2 suspended$/);
+});

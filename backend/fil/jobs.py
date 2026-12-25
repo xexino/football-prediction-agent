@@ -16,7 +16,7 @@ from datetime import timedelta
 
 from sqlalchemy import select
 
-from . import apif_collect, backup, collect, coverage, pipeline, reports
+from . import apif_collect, backup, collect, coverage, injuries, pipeline, reports
 from .betting import settle_pending
 from .db import JobRun, log, session_scope
 from .security import redact
@@ -32,6 +32,7 @@ def _steps_results():
             ("overdue_results", collect.collect_overdue_results, False),
             # data only; runs 03:00-11:00 UTC and once per day (catch-up if the daily run failed)
             ("apif_collect", apif_collect.collect, False),
+            ("injuries", injuries.collect, False),  # data and display only; one read per league and day
             ("settle", settle_pending, True),
             ("evaluate", pipeline.evaluate_predictions, False)]
 
@@ -52,6 +53,7 @@ def _steps_daily():
         ("international", collect.collect_international, False),
         ("overdue_results", collect.collect_overdue_results, False),  # after fixtures: TheSportsDB is warm
         ("apif_collect", apif_collect.collect, False),  # API-Football stats/xG/players/injuries: data only
+        ("injuries", injuries.collect, False),  # Starting11 injury counts per club: data and display only
         ("fdorg_full", lambda: collect.collect_fdorg("full"), False),
         ("fdorg_backfill", lambda: collect.collect_fdorg("backfill"), False),
         ("settle", settle_pending, True),

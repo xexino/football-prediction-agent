@@ -92,7 +92,7 @@ def build_report(*, home: str, away: str, competition: str, markets: dict, featu
         if d >= 0.08:
             k = max(("home", "draw", "away"), key=lambda k: abs(market_1x2[k] - x[k]))
             contradicting.append(f"bookmakers price {k} at {_p(market_1x2[k])} vs our {_p(x[k])} — the market may have information we lack")
-    missing = ["confirmed lineups, injuries and suspensions (no connected source — not assumed either way)"]
+    missing = ["confirmed lineups, injuries and suspensions (not used by the model — not assumed either way)"]
     if not live_available:
         missing.append("live match events/statistics (provider not configured)")
     missing += [f"{k.replace('_', ' ')}: {v}" for k, v in unavailable.items() if k in ("corners", "yellows")]

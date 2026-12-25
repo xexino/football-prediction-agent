@@ -177,6 +177,45 @@ class MatchStats(Base):
 # Data only (owner request 2026-12-07): stored apart from match_stats so no engine reads it until a model change
 # passes the walk-forward evidence bar. Keyed by API-Football's own ids; `fixture_id` links to our fixture only
 # when the match is unambiguous (same competition and date, both names match, a single candidate).
+class InjuryDay(Base):
+    """One daily read of a league's public injury page (starting11.com). `status` tells "no player reported" apart from
+    "the source lists nobody for this league at the moment" — an empty page never means everybody is fit."""
+
+    __tablename__ = "injury_days"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    source: Mapped[str] = mapped_column(String(32))
+    report_date: Mapped[str] = mapped_column(String(10), index=True)
+    comp_code: Mapped[str] = mapped_column(String(16))
+    status: Mapped[str] = mapped_column(String(16))  # "reported" / "empty"
+    players: Mapped[int] = mapped_column(Integer, default=0)
+    clubs: Mapped[int] = mapped_column(Integer, default=0)
+    source_url: Mapped[str] = mapped_column(String(256), default="")
+    retrieved_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    __table_args__ = (UniqueConstraint("source", "report_date", "comp_code", name="uq_injury_day"),)
+
+
+class InjuryClub(Base):
+    """Unavailable players per club and day: COUNTS only. This database is public, so player names are not copied
+    from the source; the club page is linked instead."""
+
+    __tablename__ = "injury_clubs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    source: Mapped[str] = mapped_column(String(32))
+    report_date: Mapped[str] = mapped_column(String(10), index=True)
+    comp_code: Mapped[str] = mapped_column(String(16))
+    team_id: Mapped[int | None] = mapped_column(ForeignKey("teams.id"), nullable=True, index=True)
+    team_name: Mapped[str] = mapped_column(String(128))
+    team_slug: Mapped[str] = mapped_column(String(128))
+    out: Mapped[int] = mapped_column(Integer, default=0)
+    doubtful: Mapped[int] = mapped_column(Integer, default=0)
+    suspended: Mapped[int] = mapped_column(Integer, default=0)
+    positions: Mapped[dict] = mapped_column(JSON, default=dict)  # {"out": {"DEF": 2, ...}, "doubtful": {...}}
+    reasons: Mapped[dict] = mapped_column(JSON, default=dict)    # {"Hamstring Injury": 2, ...}
+    source_url: Mapped[str] = mapped_column(String(256), default="")
+    retrieved_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    __table_args__ = (UniqueConstraint("source", "report_date", "comp_code", "team_slug", name="uq_injury_club"),)
+
+
 class ApifDay(Base):
     __tablename__ = "apif_days"
     match_date: Mapped[str] = mapped_column(String(10), primary_key=True)

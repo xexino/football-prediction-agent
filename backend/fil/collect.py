@@ -14,9 +14,11 @@ from .providers.base import NotConfigured, ProviderError
 from .providers.footballdata_uk import FootballDataUK, season_codes
 from .providers.football_data_org import AuthError, FootballDataOrg, Restricted
 from .providers.others import APIFootball, InternationalResults, ODDS_API_SPORTS, OddsAPI, TheSportsDB
+from .providers.starting11 import Starting11
 from .timeutil import utcnow
 
-PROVIDERS = {p.key: p for p in (FootballDataUK, TheSportsDB, InternationalResults, FootballDataOrg, OddsAPI, APIFootball)}
+PROVIDERS = {p.key: p for p in (FootballDataUK, TheSportsDB, InternationalResults, FootballDataOrg, OddsAPI, APIFootball,
+                                 Starting11)}
 
 
 def provider(key: str):
