@@ -94,3 +94,15 @@ export function ruleEv(b: { ev?: number | null; ev_rule?: number | null }): { ev
   const ev = b.ev_rule ?? b.ev ?? null;
   return { ev, modelDisagrees: b.ev_rule != null && b.ev != null && b.ev < 0 };
 }
+
+/** Display only (owner request 2026-12-25): injury counts per club from a public page. An empty league page or a club
+ *  that is not listed is "nothing reported", never "everybody is fit". */
+export type ClubAvailability = { out: number; doubtful: number; suspended: number; positions?: Record<string, Record<string, number>>;
+  reasons?: Record<string, number>; source_url: string } | null;
+export function availabilityText(c: ClubAvailability): string {
+  if (!c) return "not listed in the report";
+  const parts = [`${c.out} out`, `${c.doubtful} doubtful`];
+  if (c.suspended) parts.push(`${c.suspended} suspended`);
+  const pos = Object.entries(c.positions?.out ?? {}).map(([p, n]) => `${n} ${p}`).join(", ");
+  return parts.join(", ") + (pos ? ` (out: ${pos})` : "");
+}

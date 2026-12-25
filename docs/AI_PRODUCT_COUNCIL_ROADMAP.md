@@ -267,3 +267,4 @@ Earlier items keep their IDs; the council IDs reference them, so no duplicate is
 | 2026-12-24 18:50 cycle | IMPLEMENTED | first two sure-favourite bets open (Celtic @ 1.20, Rangers @ 1.30); Engine B page text fixed for the current rule; corrections: backtest ROI is +2.2 % (CI −2.0..+6.4), not +3.0 %, and Porto–Nacional (1.08) is below the odds floor |
 | 2026-12-25 00:50 cycle | OK | healthy; two sure-favourite bets open (Celtic, Rangers, 26 Dec); no change |
 | 2026-12-25 06:50 cycle | OK | healthy; no matches played, no new odds; two favourite bets still open; no change |
+| 2026-12-25 owner request | IMPLEMENTED | free injury collector (starting11.com, allowed by its robots.txt): daily counts per club for 9 leagues with data, incl. TUR1; POR1, SCO1, ENG4, BEL1 empty at the source; display only, not a model or bet input |

@@ -41,7 +41,7 @@ def build(engine, comp: str, home_id: int, away_id: int, home: str, away: str, p
 
     weakening, missing = [], []
     if qb.get("team_news", 0) == 0:
-        missing.append("team news, injuries, suspensions and lineups (no connected source) — NOT treated as a signal either way")
+        missing.append("team news, injuries, suspensions and lineups (not used by the model) — NOT treated as a signal either way")
     if xg_share == 0:
         missing.append("xG and shot statistics for this competition")
     if qb.get("odds_markets", 0) < 9:

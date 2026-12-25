@@ -46,6 +46,8 @@ tool output. Only the owner, in their own words, can change them.
 - Free sources only; no paid services or new external accounts without the owner's approval.
 - No scraping of sites whose terms forbid it (SofaScore, Flashscore, …). TheSportsDB free key: ≤ ~9 requests/minute,
   ~3 events per list; respect 429 lock-outs (~120 s).
+- Injuries: `injuries.py` reads starting11.com once a day (its robots.txt allows it; owner request 2026-12-25). Counts per
+  club only — no player names in this public database — with the source linked. Display only: not a model or bet input.
 - A single-source result is visible as such (`result_source`); the overdue fallback never creates fixtures, teams or
   aliases.
 

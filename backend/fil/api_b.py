@@ -15,6 +15,7 @@ from .db import (ModelVersion, Competition, DataSource, EBBankrollTransaction, E
 from .config import league_reject
 from .engine_b.features import MIN_HISTORY
 from .ingest import awaiting_confirmation
+from .injuries import availability
 from .timeutil import iso, rome, utcnow
 
 router = APIRouter()
@@ -152,6 +153,7 @@ def insight_detail(fixture_id: int):
                                                 "revision": a.revision,
                                                 "model": (lambda mv: f"{mv.name} {mv.version}" if mv else None)(s.get(ModelVersion, a.model_version_id))},
             "market": mk, "odds": snaps_out,
+            "availability": availability(s, f, comps[f.competition_id].code),  # display only (no model or bet uses it)
             "live": [{"at": iso(l.created_at), "provider": l.provider, "label": l.data_label, "status": l.status, "minute": l.minute,
                       "minute_source": l.minute_source, "score": None if l.home_goals is None else f"{l.home_goals}-{l.away_goals}",
                       "stats": l.stats, "freshness_s": l.freshness_s, "probs": l.probs} for l in live],

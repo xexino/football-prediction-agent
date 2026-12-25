@@ -1,7 +1,7 @@
 import { useParams, Link } from "react-router-dom";
 import { useApi } from "../../hooks";
 import { Card, Loading, eur, num, pct, romeTime, selLabel, Status, statusNow } from "../../ui";
-import { fixAhReason } from "../../lib/honesty";
+import { availabilityText, fixAhReason } from "../../lib/honesty";
 import { Coverage, SubNav, Tri, liveLabel } from "./common";
 
 const SECTION_TITLES: Record<string, string> = {
@@ -73,6 +73,17 @@ export default function InsightDetail() {
               {rep?.comparison?.engine_a_gap != null && <p className="muted" style={{ fontSize: 11 }}>Largest A/B gap {pct(rep.comparison.engine_a_gap, 0)}; B/market gap {rep.comparison.market_gap != null ? pct(rep.comparison.market_gap, 0) : "—"}.</p>}
             </Card>
           </div>
+          {data.availability && (
+            <Card title="Injuries and suspensions">
+              {data.availability.status === "reported" ? (
+                <table><tbody>{(["home", "away"] as const).map((k) => {
+                  const c = data.availability[k];
+                  return <tr key={k}><td>{f[k]}</td><td>{availabilityText(c)}</td><td>{c && <a href={c.source_url} target="_blank" rel="noreferrer">names at the source</a>}</td></tr>;
+                })}</tbody></table>
+              ) : <p className="muted">The source lists no players for this league at the moment. That does not mean everybody is fit.</p>}
+              <p className="muted" style={{ fontSize: 11 }}>Source: <a href={data.availability.source_url} target="_blank" rel="noreferrer">Starting11</a>, read {romeTime(data.availability.retrieved_at)}. “Out” can include players listed as inactive or on loan. Information only: neither engine uses it for predictions or bets.</p>
+            </Card>
+          )}
           <Card title="AI Match Analyst">
             {Object.entries(rep.sections).map(([k, v]: any) => <p key={k} style={{ margin: "6px 0" }}><b>{SECTION_TITLES[k] || k}.</b> {v}</p>)}
             <div className="grid g3" style={{ marginTop: 8 }}>
