@@ -465,6 +465,9 @@ def test_engine_b_ledger_flags_awaiting_confirmation(db, monkeypatch):
     _obs(fid, "thesportsdb", 1, 1, t)
     monkeypatch.setattr(api_b, "utcnow", lambda: t + timedelta(hours=1))
     led = api_b.performance()["ledger"]
+    fx = led[0]["fixture"]  # the "Your bets" page needs who plays, when, and the score
+    assert set(fx) == {"id", "home", "away", "kickoff_utc", "status", "score"} and fx["home"] and fx["kickoff_utc"].endswith("Z")
+    assert "line" in led[0]
     assert led[0]["status"] == "pending" and led[0]["awaiting_confirmation"]["score"] == "1-1"
     monkeypatch.setattr(api_b, "utcnow", lambda: t + timedelta(hours=6))
     assert api_b.performance()["ledger"][0]["awaiting_confirmation"] is None
