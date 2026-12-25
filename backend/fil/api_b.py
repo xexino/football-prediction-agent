@@ -338,6 +338,15 @@ def compare(days_back: int = 30):
                         "Engine B and the market all predicted (same n); live_log_loss_all uses every available match."}
 
 
+@router.get("/api/play")
+def play():
+    """Matches, predictions, prices and results for the owner's own virtual bets ("Place a bet")."""
+    from .play import payload
+
+    with session_scope() as s:
+        return payload(s, utcnow())
+
+
 @router.get("/api/coverage_matrix")
 def coverage_matrix():
     from .engine_b.live import providers

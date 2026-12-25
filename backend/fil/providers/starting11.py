@@ -98,23 +98,40 @@ def parse_league(page: str) -> list[dict]:
     return clubs
 
 
+def parse_shape(page: str) -> dict:
+    """{shape, used, of_last, others} from a club page: "4-2-3-1 most-used · 26 of last 30", then every shape in per cent.
+    Ten outfield players, and the stated share must match the counts; anything else means the markup changed."""
+    text = _text(re.sub(r"(?is)<(script|style|svg)\b[^>]*>.*?</\1>", "", page))
+    m = re.search(r"Formation tendency (\d(?:-\d){2,4}) most-used · (\d+) of last (\d+)((?: \d(?:-\d){2,4} \d+ ?%)+)", text)
+    if m is None:
+        raise ProviderError("unexpected club page: formation not found")
+    shape, used, of_last = m.group(1), int(m.group(2)), int(m.group(3))
+    shares = [(s, int(p)) for s, p in re.findall(r"(\d(?:-\d){2,4}) (\d+) ?%", m.group(4))]
+    ok = (0 < used <= of_last and shares[0][0] == shape and abs(shares[0][1] - 100 * used / of_last) <= 1
+          and all(sum(map(int, s.split("-"))) == 10 for s, _ in shares))
+    if not ok:
+        raise ProviderError(f"unexpected club page: {m.group(0)[:80]!r} is not consistent")
+    return {"shape": shape, "used": used, "of_last": of_last, "others": [list(x) for x in shares[1:]]}
+
+
 class Starting11(Provider):
     key = "starting11"
-    name = "Starting11 (injury pages)"
-    kind = "injuries and suspensions: daily counts per club"
+    name = "Starting11 (injury and club pages)"
+    kind = "injuries and suspensions (daily counts per club), usual formations"
     base_url = "https://starting11.com"
     license_note = ("Public pages; robots.txt allows crawling and AI input (checked 2026-12-25). Counts only, no player "
-                    "names stored; source linked. Read once a day. Display only: not used by the models or bets.")
+                    "names stored; source linked. League pages once a day, club pages every 3 days. Display only: not used by the models or bets.")
     reliability = "medium"
     min_interval_s = 5.0
 
     def league_url(self, comp_code: str) -> str:
         return f"{self.base_url}/injuries/{LEAGUES[comp_code]}"
 
-    def check_robots(self) -> None:
+    def check_robots(self, paths: list[str] | None = None) -> None:
+        paths = paths or [urlsplit(self.league_url(c)).path for c in LEAGUES]
         res = self.get(f"{self.base_url}/robots.txt", ttl=0)
         self._fresh(res)
-        blocked = [c for c in LEAGUES if not robots_allows(res.text, urlsplit(self.league_url(c)).path)]
+        blocked = [p for p in paths if not robots_allows(res.text, p)]
         if blocked:
             raise ProviderError(f"access denied: robots.txt no longer allows {', '.join(blocked)} — collection stopped")
 
@@ -123,6 +140,12 @@ class Starting11(Provider):
         res = self.get(url, ttl=0)
         self._fresh(res)
         return parse_league(res.text), url
+
+    def shape(self, slug: str) -> tuple[dict, str]:
+        url = f"{self.base_url}/{slug}"
+        res = self.get(url, ttl=0)
+        self._fresh(res)
+        return parse_shape(res.text), url
 
     @staticmethod
     def _fresh(res: FetchResult) -> None:

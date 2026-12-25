@@ -1,12 +1,9 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import "@fontsource-variable/sofia-sans/index.css";
-import "@fontsource-variable/sofia-sans-extra-condensed/index.css";
-import "./bets.css";
+import { useState } from "react";
 import { useApi } from "../hooks";
 import { type Bet, dateText, money, split, whenText } from "../lib/bets";
+import { Pitch } from "./Pitch";
 
-/** "Your bets" (owner request 2026-12-25: both engines, simple, not overwhelming). A football pitch: one engine in each
+/** "Engine bets", the first page (owner request 2026-12-25: both engines, simple, not overwhelming). A football pitch: one engine in each
  *  half, the combined result in the centre circle. Open bets are the only bright objects. Nothing else belongs here:
  *  probabilities, closing-line value and quality scores stay on the other pages. */
 
@@ -59,35 +56,25 @@ function Half({ side, name, what, start, balance, raw }: { side: "a" | "b"; name
   );
 }
 
-const minutes = (iso: string) => Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 6e4));
-const age = (iso: string) => { const m = minutes(iso); return m < 2 ? "just now" : m < 90 ? `${m} minutes ago` : `${Math.round(m / 60)} hours ago`; };
-
 export default function Bets() {
   const { data: a, error: e1 } = useApi<any>("bets?limit=5000", 60000);
   const { data: ov, error: e2 } = useApi<any>("overview", 60000);
   const { data: b, error: e3 } = useApi<any>("engine_b/performance", 60000);
   const { data: hd } = useApi<any>("health_detail", 60000);
-  useEffect(() => { const t = document.title; document.title = "Your bets"; return () => { document.title = t; }; }, []);
 
   const ready = a && ov && b;
   const A = ready && { start: ov.bankroll.starting_bankroll as number, balance: ov.bankroll.equity as number };
   const B = ready && { start: b.bankroll.capital as number, balance: (b.bankroll.current + b.bankroll.open) as number };  // stakes of open bets still count
   const total = A && B ? Math.round((A.balance + B.balance - A.start - B.start) * 100) / 100 : 0;
   return (
-    <div className="bets">
-      <header>
-        <h1>Your bets</h1>
-        <p>Virtual money only.{hd && ` Updated ${age(hd.computed_at)}.`}</p>
-        <Link to="/">Full dashboard</Link>
-      </header>
+    <Pitch title="Engine bets" updated={hd?.computed_at}>
       {A && B ? (
         <main className="pitch">
           <Half side="a" name="Engine A" what="Looks for prices that are too generous" {...A} raw={a.items} />
           <div className="centre"><p>Both engines</p><p className="total">{money(total, true)}</p><p>since the start</p></div>
           <Half side="b" name="Engine B" what="Backs clear favourites, since 23 December" {...B} raw={b.ledger} />
         </main>
-      ) : <p className="wait" role="status">{e1 || e2 || e3 ? "The bets could not be loaded. This page tries again every minute." : "Loading your bets"}</p>}
-      <footer>Times are Italian time.</footer>
-    </div>
+      ) : <p className="wait" role="status">{e1 || e2 || e3 ? "The bets could not be loaded. This page tries again every minute." : "Loading the bets"}</p>}
+    </Pitch>
   );
 }
