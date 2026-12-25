@@ -275,6 +275,8 @@ def performance():
             "by_mode": group(lambda b: b.mode), "by_model": group(lambda b: mvs.get(b.model_version_id, "?")),
             "ledger": [{"id": b.id, "created_at": iso(b.created_at), "match": f"{teams.get(fx[b.fixture_id].home_team_id)} – "
                         f"{teams.get(fx[b.fixture_id].away_team_id)}", "competition": comps[fx[b.fixture_id].competition_id].name,
+                        "fixture": {k: v for k, v in _fx(fx[b.fixture_id], teams, comps).items()
+                                    if k in ("id", "home", "away", "kickoff_utc", "status", "score")}, "line": b.line,
                         "market": b.market, "selection": b.selection, "price": b.price, "stake": b.stake, "ev": b.ev,
                         "status": b.status, "profit": b.profit, "clv": b.clv, "reason": b.reason, "mode": b.mode,
                         "awaiting_confirmation": awaiting_confirmation(s, b.status, fx[b.fixture_id], now)} for b in reversed(bets)],

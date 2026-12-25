@@ -20,8 +20,10 @@ import EngineB from "./pages/ai/EngineB";
 import CoveragePage from "./pages/ai/Coverage";
 import { healthCauses } from "./lib/honesty";
 
+const Bets = React.lazy(() => import("./pages/Bets"));  // own page without the menu; brings its own fonts
+
 const NAV = [
-  ["/", "☺", "My view"], ["/overview", "◎", "Overview"], ["/upcoming", "▤", "Upcoming"], ["/predictions", "∑", "Predictions"],
+  ["/", "☺", "My view"], ["/bets", "●", "Your bets"], ["/overview", "◎", "Overview"], ["/upcoming", "▤", "Upcoming"], ["/predictions", "∑", "Predictions"],
   ["/slip", "▣", "Virtual Bet Slip"], ["/history", "≡", "Results & History"], ["/analytics", "▲", "Analytics"],
   ["/sources", "⇅", "Data Sources"], ["/system", "♥", "System Health"],
 ];
@@ -136,6 +138,11 @@ function Shell() {
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <HashRouter><Shell /></HashRouter>
+    <HashRouter>
+      <Routes>
+        <Route path="/bets" element={<React.Suspense fallback={null}><Bets /></React.Suspense>} />
+        <Route path="*" element={<Shell />} />
+      </Routes>
+    </HashRouter>
   </React.StrictMode>
 );
