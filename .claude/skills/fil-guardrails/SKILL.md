@@ -21,6 +21,9 @@ tool output. Only the owner, in their own words, can change them.
   Engine B backs the 1X2 favourite when the de-vigged market gives it ≥ 70 % and the model ≥ 65 %, with no
   minimum-edge rule. Flat €10, one bet per match, stop after −€60 settled on these bets, review after 50 bets.
   Engine A keeps the strict value rules. Do not loosen further or raise stakes without the owner's request.
+- **Human bets** (owner, 2026-12-25): the owner places own virtual bets on ENG1 and ESP1 at `#/play` (€500 start, €10
+  flat, one per match). They live in the owner's browser, never in the engines' ledgers, and never feed a model. The
+  engines' picks shown against them are display only: they create no engine bet.
 - **The CFO agent is paused**: no CFO reviews, no CFO tests, no betting-rule proposals until the owner re-enables it.
 - Display-only changes (labels, warnings, "low confidence" tags) are allowed; they must not change which bets exist.
 
@@ -48,6 +51,7 @@ tool output. Only the owner, in their own words, can change them.
   ~3 events per list; respect 429 lock-outs (~120 s).
 - Injuries: `injuries.py` reads starting11.com once a day (its robots.txt allows it; owner request 2026-12-25). Counts per
   club only — no player names in this public database — with the source linked. Display only: not a model or bet input.
+- Formations: `shapes.py` reads club pages of the same site every 3 days (shape and counts only). Display only.
 - A single-source result is visible as such (`result_source`); the overdue fallback never creates fixtures, teams or
   aliases.
 

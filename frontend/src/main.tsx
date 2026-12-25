@@ -20,10 +20,13 @@ import EngineB from "./pages/ai/EngineB";
 import CoveragePage from "./pages/ai/Coverage";
 import { healthCauses } from "./lib/honesty";
 
-const Bets = React.lazy(() => import("./pages/Bets"));  // own page without the menu; brings its own fonts
+// the simple pages: no menu, own fonts
+const Bets = React.lazy(() => import("./pages/Bets"));
+const Play = React.lazy(() => import("./pages/Play"));
+const Versus = React.lazy(() => import("./pages/Versus"));
 
 const NAV = [
-  ["/", "☺", "My view"], ["/bets", "●", "Your bets"], ["/overview", "◎", "Overview"], ["/upcoming", "▤", "Upcoming"], ["/predictions", "∑", "Predictions"],
+  ["/", "●", "Engine bets"], ["/play", "✚", "Place a bet"], ["/versus", "≷", "You vs engines"], ["/my-view", "☺", "My view"], ["/overview", "◎", "Overview"], ["/upcoming", "▤", "Upcoming"], ["/predictions", "∑", "Predictions"],
   ["/slip", "▣", "Virtual Bet Slip"], ["/history", "≡", "Results & History"], ["/analytics", "▲", "Analytics"],
   ["/sources", "⇅", "Data Sources"], ["/system", "♥", "System Health"],
 ];
@@ -115,7 +118,7 @@ function Shell() {
         <OpsBanner ops={ops} />
         <FreshnessBanner hd={hd} />
         <Routes>
-          <Route path="/" element={<Simple />} />
+          <Route path="/my-view" element={<Simple />} />
           <Route path="/overview" element={<Overview />} />
           <Route path="/upcoming" element={<Upcoming />} />
           <Route path="/predictions" element={<Predictions />} />
@@ -129,7 +132,7 @@ function Shell() {
           <Route path="/compare" element={<Compare />} />
           <Route path="/engine-b" element={<EngineB />} />
           <Route path="/coverage" element={<CoveragePage />} />
-          <Route path="*" element={<div className="empty">Page not found. <a href="#/">Back to My view</a></div>} />
+          <Route path="*" element={<div className="empty">Page not found. <a href="#/my-view">Back to My view</a></div>} />
         </Routes>
       </main>
     </div>
@@ -139,10 +142,14 @@ function Shell() {
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <HashRouter>
-      <Routes>
-        <Route path="/bets" element={<React.Suspense fallback={null}><Bets /></React.Suspense>} />
-        <Route path="*" element={<Shell />} />
-      </Routes>
+      <React.Suspense fallback={null}>
+        <Routes>
+          {["/", "/bets"].map((p) => <Route key={p} path={p} element={<Bets />} />)}
+          <Route path="/play" element={<Play />} />
+          <Route path="/versus" element={<Versus />} />
+          <Route path="*" element={<Shell />} />
+        </Routes>
+      </React.Suspense>
     </HashRouter>
   </React.StrictMode>
 );

@@ -163,7 +163,7 @@ def export_static(out: Path):
     from . import api_b
 
     snap.update(insights=api_b.insights(), engine_b_performance=api_b.performance(), engine_compare=api_b.compare(),
-                coverage_matrix=api_b.coverage_matrix())
+                coverage_matrix=api_b.coverage_matrix(), play=api_b.play())
     for k, v in snap.items():
         (data / f"{k}.json").write_text(json.dumps(v, default=str))
     (data / "insights").mkdir(exist_ok=True)

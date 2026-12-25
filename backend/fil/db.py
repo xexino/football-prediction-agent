@@ -216,6 +216,24 @@ class InjuryClub(Base):
     __table_args__ = (UniqueConstraint("source", "report_date", "comp_code", "team_slug", name="uq_injury_club"),)
 
 
+class TeamShape(Base):
+    """A club's most-used formation over its last matches, as its starting11.com page states it (read every few days).
+    Shape and counts only: no player names in this public database."""
+
+    __tablename__ = "team_shapes"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    source: Mapped[str] = mapped_column(String(32))
+    report_date: Mapped[str] = mapped_column(String(10))
+    team_id: Mapped[int] = mapped_column(ForeignKey("teams.id"), index=True)
+    shape: Mapped[str] = mapped_column(String(16))           # "4-2-3-1"
+    used: Mapped[int] = mapped_column(Integer)               # in how many ...
+    of_last: Mapped[int] = mapped_column(Integer)            # ... of the last matches
+    others: Mapped[list] = mapped_column(JSON, default=list)  # [["4-3-3", 13], ...] other shapes in per cent
+    source_url: Mapped[str] = mapped_column(String(256), default="")
+    retrieved_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    __table_args__ = (UniqueConstraint("source", "report_date", "team_id", name="uq_team_shape"),)
+
+
 class ApifDay(Base):
     __tablename__ = "apif_days"
     match_date: Mapped[str] = mapped_column(String(10), primary_key=True)
