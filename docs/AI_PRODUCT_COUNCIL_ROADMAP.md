@@ -270,3 +270,4 @@ Earlier items keep their IDs; the council IDs reference them, so no duplicate is
 | 2026-12-25 owner request | IMPLEMENTED | free injury collector (starting11.com, allowed by its robots.txt): daily counts per club for 9 leagues with data, incl. TUR1; POR1, SCO1, ENG4, BEL1 empty at the source; display only, not a model or bet input |
 | 2026-12-25 suspension test (owner: "make the models use injuries and suspensions") | REJECTED | red card in the previous league match does not improve Engine B: ΔLL +0.000057, CI [−0.000030, +0.000144], n=10,856 |
 | 2026-12-25 injury forward test | DEFERRED (pre-registered) | needs daily history from 25 Dec 2026; one look at 1,400 eligible matches or season end; rules in 2026-12-25-1000-suspension-test.md |
+| 2026-12-25 12:50 cycle | OK | healthy; injury collector verified (once a day, 180 clubs matched); live site crawl clean; two favourite bets open (26 Dec); no change |
