@@ -1,0 +1,219 @@
+{
+ "generated_at": "2026-12-26T22:09:14Z",
+ "current": {
+  "run_id": "52015701166",
+  "run_attempt": "1",
+  "run_url": "https://github.com/xexino/football-prediction-agent/actions/runs/52015701166",
+  "event": "workflow_dispatch",
+  "schedule": null,
+  "job": "live",
+  "commit": "3103e17c6a91",
+  "started_at": "2026-12-26T22:07:20Z",
+  "finished_at": "2026-12-26T22:09:14Z",
+  "state": "HEALTHY",
+  "failure_stage": null,
+  "stages": {
+   "restore": "ok",
+   "route": "ok",
+   "run": "ok",
+   "persist": "ok",
+   "export": "ok"
+  },
+  "job_status": "success",
+  "database": {
+   "restore": "success",
+   "source": "release",
+   "persist": "persisted",
+   "persist_detail": null
+  },
+  "dashboard_data": "fresh",
+  "partial": false
+ },
+ "last_success_at": "2026-12-26T22:09:14Z",
+ "last_failure_at": null,
+ "last_failure_stage": null,
+ "consecutive_failures": 0,
+ "recent": [
+  {
+   "run_id": "52015701166",
+   "job": "live",
+   "event": "workflow_dispatch",
+   "state": "HEALTHY",
+   "failure_stage": null,
+   "finished_at": "2026-12-26T22:09:14Z",
+   "run_url": "https://github.com/xexino/football-prediction-agent/actions/runs/52015701166"
+  },
+  {
+   "run_id": "52013409773",
+   "job": "live",
+   "event": "workflow_dispatch",
+   "state": "HEALTHY",
+   "failure_stage": null,
+   "finished_at": "2026-12-26T21:48:40Z",
+   "run_url": "https://github.com/xexino/football-prediction-agent/actions/runs/52013409773"
+  },
+  {
+   "run_id": "52012594684",
+   "job": "results,fixtures_odds",
+   "event": "workflow_dispatch",
+   "state": "HEALTHY",
+   "failure_stage": null,
+   "finished_at": "2026-12-26T21:46:17Z",
+   "run_url": "https://github.com/xexino/football-prediction-agent/actions/runs/52012594684"
+  },
+  {
+   "run_id": "52011098222",
+   "job": "live",
+   "event": "workflow_dispatch",
+   "state": "HEALTHY",
+   "failure_stage": null,
+   "finished_at": "2026-12-26T21:29:08Z",
+   "run_url": "https://github.com/xexino/football-prediction-agent/actions/runs/52011098222"
+  },
+  {
+   "run_id": "52008741315",
+   "job": "live",
+   "event": "workflow_dispatch",
+   "state": "HEALTHY",
+   "failure_stage": null,
+   "finished_at": "2026-12-26T21:08:34Z",
+   "run_url": "https://github.com/xexino/football-prediction-agent/actions/runs/52008741315"
+  },
+  {
+   "run_id": "52006408162",
+   "job": "live",
+   "event": "schedule",
+   "state": "HEALTHY",
+   "failure_stage": null,
+   "finished_at": "2026-12-26T20:48:57Z",
+   "run_url": "https://github.com/xexino/football-prediction-agent/actions/runs/52006408162"
+  },
+  {
+   "run_id": "52004080823",
+   "job": "live",
+   "event": "workflow_dispatch",
+   "state": "HEALTHY",
+   "failure_stage": null,
+   "finished_at": "2026-12-26T20:29:15Z",
+   "run_url": "https://github.com/xexino/football-prediction-agent/actions/runs/52004080823"
+  },
+  {
+   "run_id": "52001683145",
+   "job": "live",
+   "event": "workflow_dispatch",
+   "state": "HEALTHY",
+   "failure_stage": null,
+   "finished_at": "2026-12-26T20:09:27Z",
+   "run_url": "https://github.com/xexino/football-prediction-agent/actions/runs/52001683145"
+  },
+  {
+   "run_id": "51999351459",
+   "job": "live",
+   "event": "workflow_dispatch",
+   "state": "HEALTHY",
+   "failure_stage": null,
+   "finished_at": "2026-12-26T19:49:47Z",
+   "run_url": "https://github.com/xexino/football-prediction-agent/actions/runs/51999351459"
+  },
+  {
+   "run_id": "51996977407",
+   "job": "live",
+   "event": "workflow_dispatch",
+   "state": "HEALTHY",
+   "failure_stage": null,
+   "finished_at": "2026-12-26T19:28:44Z",
+   "run_url": "https://github.com/xexino/football-prediction-agent/actions/runs/51996977407"
+  },
+  {
+   "run_id": "51994564109",
+   "job": "live",
+   "event": "workflow_dispatch",
+   "state": "HEALTHY",
+   "failure_stage": null,
+   "finished_at": "2026-12-26T19:08:45Z",
+   "run_url": "https://github.com/xexino/football-prediction-agent/actions/runs/51994564109"
+  },
+  {
+   "run_id": "51993393948",
+   "job": "results,fixtures_odds",
+   "event": "workflow_dispatch",
+   "state": "HEALTHY",
+   "failure_stage": null,
+   "finished_at": "2026-12-26T19:02:27Z",
+   "run_url": "https://github.com/xexino/football-prediction-agent/actions/runs/51993393948"
+  },
+  {
+   "run_id": "51992156727",
+   "job": "live",
+   "event": "workflow_dispatch",
+   "state": "HEALTHY",
+   "failure_stage": null,
+   "finished_at": "2026-12-26T18:48:41Z",
+   "run_url": "https://github.com/xexino/football-prediction-agent/actions/runs/51992156727"
+  },
+  {
+   "run_id": "51991315334",
+   "job": "results,fixtures_odds",
+   "event": "workflow_dispatch",
+   "state": "HEALTHY",
+   "failure_stage": null,
+   "finished_at": "2026-12-26T18:45:32Z",
+   "run_url": "https://github.com/xexino/football-prediction-agent/actions/runs/51991315334"
+  },
+  {
+   "run_id": "51989751647",
+   "job": "live",
+   "event": "workflow_dispatch",
+   "state": "HEALTHY",
+   "failure_stage": null,
+   "finished_at": "2026-12-26T18:29:06Z",
+   "run_url": "https://github.com/xexino/football-prediction-agent/actions/runs/51989751647"
+  },
+  {
+   "run_id": "51987281994",
+   "job": "live",
+   "event": "workflow_dispatch",
+   "state": "HEALTHY",
+   "failure_stage": null,
+   "finished_at": "2026-12-26T18:08:31Z",
+   "run_url": "https://github.com/xexino/football-prediction-agent/actions/runs/51987281994"
+  },
+  {
+   "run_id": "51984867119",
+   "job": "live",
+   "event": "workflow_dispatch",
+   "state": "HEALTHY",
+   "failure_stage": null,
+   "finished_at": "2026-12-26T17:49:06Z",
+   "run_url": "https://github.com/xexino/football-prediction-agent/actions/runs/51984867119"
+  },
+  {
+   "run_id": "51982471896",
+   "job": "live",
+   "event": "workflow_dispatch",
+   "state": "HEALTHY",
+   "failure_stage": null,
+   "finished_at": "2026-12-26T17:28:35Z",
+   "run_url": "https://github.com/xexino/football-prediction-agent/actions/runs/51982471896"
+  },
+  {
+   "run_id": "51980054509",
+   "job": "live",
+   "event": "workflow_dispatch",
+   "state": "HEALTHY",
+   "failure_stage": null,
+   "finished_at": "2026-12-26T17:09:03Z",
+   "run_url": "https://github.com/xexino/football-prediction-agent/actions/runs/51980054509"
+  },
+  {
+   "run_id": "51977640135",
+   "job": "live",
+   "event": "workflow_dispatch",
+   "state": "HEALTHY",
+   "failure_stage": null,
+   "finished_at": "2026-12-26T16:49:37Z",
+   "run_url": "https://github.com/xexino/football-prediction-agent/actions/runs/51977640135"
+  }
+ ],
+ "notes": "Pipeline state of the run that published this page. The dashboard additionally marks data older than 8 h as STALE; GitHub can delay or skip scheduled runs, which the separate watchdog workflow reports as GitHub issues labelled 'autopilot-incident'."
+}
