@@ -273,3 +273,4 @@ Earlier items keep their IDs; the council IDs reference them, so no duplicate is
 | 2026-12-25 12:50 cycle | OK | healthy; injury collector verified (once a day, 180 clubs matched); live site crawl clean; two favourite bets open (26 Dec); no change |
 | 2026-12-25 18:50 cycle | OK | healthy; "Your bets" page (#110) verified live; no matches or new odds; two favourite bets open (26 Dec); no change |
 | 2026-12-26 owner's own bets: `#/play` (ENG1, ESP1; predictions, stats, usual formations), `#/versus` (owner vs engines), engine bets open first | IMPLEMENTED | owner request 2026-12-25; bets live in the owner's browser only, engine ledgers and betting rules untouched; formations = most-used shape from Starting11 club pages, not confirmed line-ups (no free source allows those) |
+| 2026-12-26 00:50 cycle | OK | healthy; own-bets pages (#112) verified live, also with the clock moved forward; second injury day stored; two favourite bets open (today); no change |
