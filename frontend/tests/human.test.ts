@@ -42,6 +42,15 @@ test("a bet still finds its match when a duplicate was merged and the id changed
   assert.equal(scoreBet(b, { ...feed(null), fixtures: { 1: ["Hull", "Leeds", KO, "finished", "0-1"] } }, after).you.result, "open");  // id reused by another match
 });
 
+test("a reported score is shown while it waits for confirmation, but nothing is won or lost yet", () => {
+  const f = feed(null, { status: "finished" });
+  f.fixtures[1][5] = "2-1";
+  const row = scoreBet(makeBet(match(), "home", before)!, f, at("2026-12-26T15:00:00Z"));
+  assert.deepEqual([row.score, row.you.result, row.you.profit, row.a?.result], ["2-1", "open", 0, "open"]);
+  assert.equal(verdict(table([row])), "No result yet.");
+  assert.equal(openText(row.bet, f, at("2026-12-26T15:00:00Z")), "Finished, result being checked");
+});
+
 test("what is happening with an open bet", () => {
   const b = makeBet(match(), "home", before)!;
   assert.equal(openText(b, feed(null), before), "Tomorrow 13:30");

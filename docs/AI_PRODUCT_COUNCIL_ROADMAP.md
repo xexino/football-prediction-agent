@@ -276,3 +276,4 @@ Earlier items keep their IDs; the council IDs reference them, so no duplicate is
 | 2026-12-26 00:50 cycle | OK | healthy; own-bets pages (#112) verified live, also with the clock moved forward; second injury day stored; two favourite bets open (today); no change |
 | 2026-12-26 06:50 cycle | OK | healthy; formations complete (38 clubs); API-Football still suspended; two favourite bets open (today); no change |
 | 2026-12-26 12:50 cycle | OK | healthy; first ENG1 match with own bets picked up live; two favourite bets open (today); no change |
+| 2026-12-26 18:50 cycle: "You vs engines" shows the reported score while it waits for confirmation | IMPLEMENTED | display only; settlement rule unchanged; Celtic 1–1 (first favourite bet, loses €10 once confirmed) |

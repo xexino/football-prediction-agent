@@ -14,11 +14,12 @@ export type Match = {
 };
 export type Feed = {
   generated_at: string; start: number; stake: number; void_hours: number; leagues: { code: string; name: string }[]; matches: Match[];
-  fixtures: Record<string, [string, string, string, string, string | null]>;
+  fixtures: Record<string, [string, string, string, string, string | null, (string | null)?]>;  // home, away, kick-off, status, settled score, reported score
 };
 export type Result = "open" | "won" | "lost" | "void";
 export type Scored = { result: Result; profit: number };
-export type Row = { bet: HumanBet; score: string | null; you: Scored; a: Scored | null; b: Scored | null };
+export type Row = { bet: HumanBet; score: string | null;  // reported; `you`, `a` and `b` stay open until it is confirmed
+  you: Scored; a: Scored | null; b: Scored | null };
 
 export const RESULT_PICKS: Pick[] = ["home", "draw", "away"];
 export const GOAL_PICKS: Pick[] = ["over", "under"];
@@ -75,7 +76,7 @@ export function scoreBet(bet: HumanBet, feed: Feed, now: number): Row {
     if (!goals) return { result: "open", profit: 0 };
     return hits(s.pick, goals[0], goals[1]) ? { result: "won", profit: cents(feed.stake * (s.price - 1)) } : { result: "lost", profit: -feed.stake };
   };
-  return { bet, score: goals ? fx![4] : null, you: one({ pick: bet.pick, price: bet.price })!, a: one(bet.a), b: one(bet.b) };
+  return { bet, score: moved ? null : fx?.[4] ?? fx?.[5] ?? null, you: one({ pick: bet.pick, price: bet.price })!, a: one(bet.a), b: one(bet.b) };
 }
 
 export const scoreAll = (bets: HumanBet[], feed: Feed, now: number) =>
