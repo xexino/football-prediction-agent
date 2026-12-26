@@ -85,7 +85,9 @@ def payload(s, now: datetime) -> dict:
         "generated_at": iso(now), "start": START, "stake": STAKE, "void_hours": POSTPONE_VOID_HOURS,
         "leagues": [{"code": k, "name": next((c.name for c in comps.values() if c.code == k), k)} for k in COMPS],
         "matches": matches,
-        # every match since the page exists, however far it was moved: [home, away, kick-off, status, settled score]
+        # every match since the page exists, however far it was moved:
+        # [home, away, kick-off, status, settled score, reported score (shown while it waits for confirmation)]
         "fixtures": {f.id: [names[f.home_team_id], names[f.away_team_id], iso(f.kickoff_utc), f.status,
-                            f"{f.home_goals}-{f.away_goals}" if result_settleable(s, f, now)[0] else None]
+                            f"{f.home_goals}-{f.away_goals}" if result_settleable(s, f, now)[0] else None,
+                            f"{f.home_goals}-{f.away_goals}" if f.status == "finished" and f.home_goals is not None else None]
                      for f in fixtures if f.kickoff_utc >= SINCE}}

@@ -90,7 +90,7 @@ def test_play_feed_has_predictions_prices_and_stats_and_writes_nothing(db):
     t = m["teams"]["home"]
     assert t["shape"]["shape"] == "4-2-3-1" and (t["shape"]["used"], t["shape"]["of"]) == (26, 30)
     assert set(t["last5"]) <= set("WDL") and t["points"] <= 3 * t["played"]
-    assert d["fixtures"][fid][3:] == ["scheduled", None]
+    assert d["fixtures"][fid][3:] == ["scheduled", None, None]
 
 
 def test_result_is_published_only_when_an_engine_bet_could_settle(db):
@@ -99,8 +99,8 @@ def test_result_is_published_only_when_an_engine_bet_could_settle(db):
     ingest_records([rec("Alfa", "Beta", ko, status="finished", hg=2, ag=1)], "thesportsdb")
     with session_scope() as s:
         fid = s.scalars(select(Fixture)).one().id
-        assert play.payload(s, utcnow())["fixtures"][fid][4] is None        # one live source: wait, like the engines
-        assert play.payload(s, utcnow() + timedelta(days=2))["fixtures"][fid][4] == "2-1"
+        assert play.payload(s, utcnow())["fixtures"][fid][3:] == ["finished", None, "2-1"]  # one live source: shown, but
+        assert play.payload(s, utcnow() + timedelta(days=2))["fixtures"][fid][4] == "2-1"    # it settles later, like the engines
 
 
 def test_season_figures():
