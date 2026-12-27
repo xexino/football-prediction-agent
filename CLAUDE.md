@@ -36,4 +36,5 @@ actionlint
   - **Required:** `investigate` before calling something a bug or a root cause; `devils-advocate` before changing a
     model, a data source or how bets are settled.
   - **On request:** `grill-me` (interview about a plan), `simpler-path`, `double-check`, `layman`, `tldr`.
+  - Skills per council member: `docs/AI_PRODUCT_COUNCIL.md`; per seat of the 6-hourly meeting: `fil-council-cycle`.
   - `grill-me` and `simpler-path` wait for the owner's answers: never use them in a scheduled council cycle.

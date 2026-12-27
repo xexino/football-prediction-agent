@@ -281,3 +281,4 @@ Earlier items keep their IDs; the council IDs reference them, so no duplicate is
 | 2026-12-27 06:50 cycle | OK | healthy; Rangers bet settled as won (+€3), favourite rule 1–1 (−€7); no open bets, no new odds; no change |
 | 2026-12-27 12:50 cycle | OK | healthy; first new odds since 24 Dec, ENG5 only; no open bets; no change |
 | 2026-12-27 "Council news" page (owner request) | IMPLEMENTED | every meeting as a newspaper edition with its next decision (`#/news`); money and settled bets read from the ledgers; each new report must file its edition (test) |
+| 2026-12-27 Skills for the council (owner request) | IMPLEMENTED | seven skills from gsarig/skills; each council member and each seat of the 6-hourly meeting has its own skills |
