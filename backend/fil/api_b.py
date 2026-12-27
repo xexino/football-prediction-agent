@@ -278,7 +278,7 @@ def performance():
                         "fixture": {k: v for k, v in _fx(fx[b.fixture_id], teams, comps).items()
                                     if k in ("id", "home", "away", "kickoff_utc", "status", "score")}, "line": b.line,
                         "market": b.market, "selection": b.selection, "price": b.price, "stake": b.stake, "ev": b.ev,
-                        "status": b.status, "profit": b.profit, "clv": b.clv, "reason": b.reason, "mode": b.mode,
+                        "status": b.status, "profit": b.profit, "settled_at": iso(b.settled_at), "clv": b.clv, "reason": b.reason, "mode": b.mode,
                         "awaiting_confirmation": awaiting_confirmation(s, b.status, fx[b.fixture_id], now)} for b in reversed(bets)],
             "prediction_metrics": {k: {"mean": round(float(np.mean(v)), 4), "n": len(v)} for k, v in ev.items()},
             "predictions_total": n_pred,
