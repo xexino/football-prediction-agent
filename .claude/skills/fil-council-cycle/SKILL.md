@@ -25,7 +25,8 @@ Brief each agent with the snapshot paths, what changed last cycle and what is de
   JSON, clock-shifted checks for match states (`lib/matchState.ts` is the single rule).
 - **Models:** live LL/Brier/favourite-hit for A, B, market, naive on identical matches with CIs; the next pre-registered
   walk-forward idea, or an honest "none".
-Then a **skeptic** agent challenges the combined list (and later the actual diff): AGREE / CHANGE / REJECT per item.
+Trace every suspected fault with the `investigate` skill before listing it.
+Then a **skeptic** agent (method: the `devils-advocate` skill) challenges the combined list (and later the actual diff): AGREE / CHANGE / REJECT per item.
 
 ## 3. Report
 `docs/council/cycles/<YYYY-MM-DD-HHMM>-cycle.md` (≤ ~1,000 words): status, findings table with evidence, rulings,
