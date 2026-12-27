@@ -1585,3 +1585,33 @@ def test_hamkam_matches_hamarkameratene_only():
     assert overdue_events_to_results(ev, "4358", fx) == [(1, 3, 3)]
     fx[0]["away_names"] = {normalize("Start")}                       # both teams must still match
     assert overdue_events_to_results(ev, "4358", fx) == []
+
+
+def test_betting_league_teams_with_other_names_at_thesportsdb():
+    """Council 2026-12-27 18:50: Hearts, Amedspor and Buyuksehyr never matched (0 of 13 matches since 27 Nov), so
+    their results waited 17-83 h for football-data.co.uk. Events below are real TheSportsDB answers."""
+    from fil.collect import names_match, overdue_events_to_results, search_name
+    from fil.teamnames import normalize
+
+    real = [  # our home, our away, TheSportsDB home, away, league, day, score
+        ("Hearts", "Hibernian", "Heart of Midlothian", "Hibernian", "4330", "2026-12-27", (1, 0)),
+        ("Rangers", "Hearts", "Rangers", "Heart of Midlothian", "4330", "2026-12-20", (4, 1)),
+        ("Amedspor", "Goztep", "Amed", "Göztepe", "4339", "2026-12-18", (3, 0)),
+        ("Corum", "Amedspor", "Çorum", "Amed", "4339", "2026-12-11", (0, 4)),
+        ("Buyuksehyr", "Erzurumspor", "İstanbul Başakşehir", "Erzurumspor", "4339", "2026-12-19", (1, 1)),
+        ("Rizespor", "Buyuksehyr", "Rizespor", "İstanbul Başakşehir", "4339", "2026-12-13", (2, 0)),
+    ]
+    for home, away, th, ta, league, day, (hg, ag) in real:
+        # Göztepe is known to the database under an alias as well
+        fx = [{"id": 1, "date": day, "home_names": {normalize(home)}, "away_names": {normalize(away), normalize(away + "e")}}]
+        ev = _ev(home=th, away=ta, hg=str(hg), ag=str(ag), league=league, day=day)
+        assert overdue_events_to_results([ev], league, fx) == [(1, hg, ag)], f"{home} - {away}"
+        assert overdue_events_to_results([ev], "4396", fx) == []  # still only this league
+    # the search matches only the start of the event name, so the query needs TheSportsDB's own name
+    assert [search_name(n) for n in ("Hearts", "Amedspor", "Buyuksehyr", "Rangers")] == [
+        "Heart of Midlothian", "Amed", "Istanbul Basaksehir", "Rangers"]
+    # namesakes stay apart
+    assert not names_match(normalize("Heart of Midlothian"), normalize("Kelty Hearts"))
+    ghana = _ev(home="Hearts of Oak", away="Hibernian", hg="2", ag="2", league="4974", day="2026-12-27")
+    fx = [{"id": 1, "date": "2026-12-27", "home_names": {"hearts"}, "away_names": {"hibernian"}}]
+    assert overdue_events_to_results([ghana], "4330", fx) == []  # kept apart by the league

@@ -17,6 +17,18 @@
  ],
  "meetings": [
   {
+   "at": "2026-12-27T18:50Z",
+   "report": "cycles/2026-12-27-1850-cycle.md",
+   "main": true,
+   "headline": "The case of the missing Hearts results",
+   "story": "Hearts beat Hibernian 1–0, but our site did not know. The results service calls the team Heart of Midlothian, so we never recognised it. Two Turkish clubs had the same problem, and their results came days late. All three names are now fixed.",
+   "next": {
+    "ask": "Bet on Portugal on 29 and 30 December?",
+    "who": "engines",
+    "when": "As soon as the prices arrive. None have come yet."
+   }
+  },
+  {
    "at": "2026-12-27T12:50Z",
    "report": "cycles/2026-12-27-1250-cycle.md",
    "main": false,

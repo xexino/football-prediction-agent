@@ -321,7 +321,10 @@ FINAL_STATUSES = {"FT", "Match Finished"}  # explicit full time only: never a st
 _EXPAND = {"weds": "wednesday", "rvs": "rovers", "peterboro": "peterborough", "wand": "wanderers",
            # NOR1: football-data.co.uk "HamKam" = TheSportsDB "Hamarkameratene" (checked 2026-12-07: event
            # "Hamarkameratene vs Sandefjord" 2026-12-06 FT; open Engine A bet #6 never matched)
-           "hamkam": "hamarkameratene"}
+           "hamkam": "hamarkameratene",
+           # betting leagues SCO1/TUR1 (council cycle 2026-12-27 18:50, checked against real events): "Heart of
+           # Midlothian", "Amed", "İstanbul Başakşehir"
+           "hearts": "midlothian", "amedspor": "amed", "buyuksehyr": "basaksehir"}
 
 
 # TheSportsDB's event search only matches the START of "Home vs Away", so a home team whose football-data.co.uk name
@@ -330,6 +333,9 @@ _EXPAND = {"weds": "wednesday", "rvs": "rovers", "peterboro": "peterborough", "w
 SEARCH_NAME_HINTS = {
     "St. Gilloise": "Union Saint-Gilloise",   # BEL1; council cycle 2026-11-30 00:50 (open Engine B bet)
     "HamKam": "Hamarkameratene",              # NOR1; council cycle 2026-12-07 00:50 (open Engine A bet)
+    "Hearts": "Heart of Midlothian",          # SCO1; council cycle 2026-12-27 18:50, like the next two
+    "Amedspor": "Amed",                       # TUR1
+    "Buyuksehyr": "Istanbul Basaksehir",      # TUR1
 }
 
 
