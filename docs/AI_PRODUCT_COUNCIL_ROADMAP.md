@@ -282,3 +282,5 @@ Earlier items keep their IDs; the council IDs reference them, so no duplicate is
 | 2026-12-27 12:50 cycle | OK | healthy; first new odds since 24 Dec, ENG5 only; no open bets; no change |
 | 2026-12-27 "Council news" page (owner request) | IMPLEMENTED | every meeting as a newspaper edition with its next decision (`#/news`); money and settled bets read from the ledgers; each new report must file its edition (test) |
 | 2026-12-27 Skills for the council (owner request) | IMPLEMENTED | seven skills from gsarig/skills; each council member and each seat of the 6-hourly meeting has its own skills |
+| 2026-12-27 18:50 cycle: Hearts, Amedspor, Buyuksehyr matched to their TheSportsDB names | IMPLEMENTED | 0 of 13 matches had matched; results waited 17–83 h; 7/7 scores agree with football-data.co.uk |
+| 2026-12-27 18:50 cycle: betting leagues first in the late-results check | DEFERRED | Would not have fixed Hearts; measure the delay again after the name fix |
