@@ -279,3 +279,4 @@ Earlier items keep their IDs; the council IDs reference them, so no duplicate is
 | 2026-12-26 18:50 cycle: "You vs engines" shows the reported score while it waits for confirmation | IMPLEMENTED | display only; settlement rule unchanged; Celtic 1–1 (first favourite bet, loses €10 once confirmed) |
 | 2026-12-27 00:50 cycle | OK | healthy; Celtic bet settled as lost (−€10), Rangers won 4–1 and settles next (+€3); injury drop checked against the source; no change |
 | 2026-12-27 06:50 cycle | OK | healthy; Rangers bet settled as won (+€3), favourite rule 1–1 (−€7); no open bets, no new odds; no change |
+| 2026-12-27 12:50 cycle | OK | healthy; first new odds since 24 Dec, ENG5 only; no open bets; no change |
