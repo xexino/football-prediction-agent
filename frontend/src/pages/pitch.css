@@ -17,9 +17,9 @@
 .bets nav a:hover { color: var(--chalk); }
 .bets nav a.active { color: var(--chalk); font-weight: 600; border-color: var(--chalk); }
 .bets nav .more { margin-left: auto; }
-.bets footer .more { display: none; margin-left: 14px; }
+.bets footer .more { display: none; }
 .bets :is(a, button, input):focus-visible { outline: 3px solid var(--chalk); outline-offset: 3px; }
-.bets footer { margin-top: 16px; font-size: 15px; }
+.bets footer { display: flex; flex-wrap: wrap; gap: 0 14px; margin-top: 16px; font-size: 15px; }
 .bets .wait { padding: 60px 0; font-size: 20px; }
 
 .bets .pitch { position: relative; display: grid; grid-template-columns: 1fr 1fr; border: 2px solid var(--line); }
@@ -156,7 +156,7 @@
   .bets .pitch { overflow: hidden; }
   .bets .total { font-size: 44px; }
   .bets .balance { font-size: 68px; }
-  .bets nav { justify-content: space-between; gap: 0 10px; margin-bottom: 8px; }
+  .bets nav { justify-content: space-between; gap: 0 8px; margin-bottom: 8px; font-size: clamp(13.5px, 3.85vw, 17px); }
   .bets nav .more { display: none; }
   .bets footer .more { display: inline; }
   .bets .bar p { width: 100%; }
