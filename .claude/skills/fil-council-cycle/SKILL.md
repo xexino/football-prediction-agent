@@ -27,6 +27,28 @@ Brief each agent with the snapshot paths, what changed last cycle and what is de
   walk-forward idea, or an honest "none".
 Then a **skeptic** agent challenges the combined list (and later the actual diff): AGREE / CHANGE / REJECT per item.
 
+**Skills per seat.** Load a skill when its "when" applies, not before: a quiet cycle needs none beyond this one and
+`fil-guardrails`. A seat run as a sub-agent gets its skills named in the brief; a seat run inline loads them itself.
+
+| Seat | Skill | When |
+|---|---|---|
+| Every seat | `investigate` | something looks wrong: prove it before listing it |
+| Ops/reliability | `ecc-github-ops` | a run, check or workflow failed |
+| Data & results | `ecc-deep-research` | sources disagree, or a new data source is considered |
+| UI/console | `ecc-e2e-testing` | the crawl needs a new check, or a check is flaky |
+| UI/console | `design:accessibility-review` * | a page was added or its look changed |
+| Models | `ecc-eval-harness` | a model is compared or a walk-forward test is planned |
+| Skeptic | `devils-advocate` | the list has at least one finding or proposal |
+| Whoever builds the fix (section 4) | `ecc-ai-regression-testing` | a bug is fixed: write the test that would have caught it |
+| Whoever builds the fix (section 4) | `ecc-security-review` | the change touches keys, providers, exports or workflows |
+| Whoever builds the fix (section 4) | `frontend-design:frontend-design` * | a new page or a redesign |
+| Whoever builds the fix (section 4) | `ecc-verification-loop` | code changed, before opening the PR |
+| Writer (sections 3 and 5) | `layman` | the newspaper edition and the message to the owner |
+
+\* From the owner's Claude account, not this repository: skip it if it is not available.
+Scheduled cycles never wait for an answer. If a skill says to ask the owner, put the question in `waiting`
+(`council-news.json`) and go on. If a skill says to start sub-agents, do so only if the owner asked for them.
+
 ## 3. Report
 `docs/council/cycles/<YYYY-MM-DD-HHMM>-cycle.md` (≤ ~1,000 words): status, findings table with evidence, rulings,
 and a **NEXT TASK PROMPT** (top 1–3 fixes with acceptance tests). Append dated lines to the roadmap register

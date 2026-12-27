@@ -32,3 +32,9 @@ actionlint
   ai-regression-testing, eval-harness, council, deep-research. Refresh with
   `python scripts/sync_ecc_skills.py <path-to-ECC-clone>`; it only rewrites `.claude/skills/ecc-*` and refuses
   skills that ship executable files.
+- From https://github.com/gsarig/skills (MIT, unmodified copies at 122807f; see `GSARIG-LICENSE.txt`):
+  - **Required:** `investigate` before calling something a bug or a root cause; `devils-advocate` before changing a
+    model, a data source or how bets are settled.
+  - **On request:** `grill-me` (interview about a plan), `simpler-path`, `double-check`, `layman`, `tldr`.
+  - Skills per council member: `docs/AI_PRODUCT_COUNCIL.md`; per seat of the 6-hourly meeting: `fil-council-cycle`.
+  - `grill-me` and `simpler-path` wait for the owner's answers: never use them in a scheduled council cycle.
