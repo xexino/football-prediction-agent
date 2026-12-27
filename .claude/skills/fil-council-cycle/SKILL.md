@@ -33,6 +33,16 @@ Then a **skeptic** agent (method: the `devils-advocate` skill) challenges the co
 and a **NEXT TASK PROMPT** (top 1–3 fixes with acceptance tests). Append dated lines to the roadmap register
 (IN PROGRESS / IMPLEMENTED / VERIFIED / REJECTED / DEFERRED + reason). Correct earlier claims that turned out wrong.
 
+**Newspaper edition (owner, 2026-12-27).** Every report also gets an entry at the top of `meetings` in
+`frontend/src/data/council-news.json`, shown on `#/news`; `frontend/tests/news.test.ts` fails without it.
+- `at` (UTC meeting time), `report` (path under `docs/council/`), `main` (true when something was changed, decided or
+  settled; quiet meetings are false), `headline` (≤ 60 characters), `story` (≤ 60 words).
+- `next`: the next decision as a question (`ask`), `who` takes it (`you` = owner, `council`, `engines`, or `check` when
+  there is nothing to choose) and `when`.
+- Write for the owner: plain English, no codes or jargon, nothing the report does not say. Never type money totals or
+  settled bets as a list: the page reads them from the ledgers.
+- `waiting`: decisions only the owner can take. Remove one as soon as it is answered.
+
 ## 4. Act
 Branch `cycle/<date>-<HHMM>` off main → implement → tests that fail on the old code → the four gates in
 `fil-guardrails` → PR → CI green → merge → dispatch `autopilot.yml` (`results,fixtures_odds`) → verify in production

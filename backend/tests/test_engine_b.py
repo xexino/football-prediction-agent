@@ -179,6 +179,7 @@ def test_engine_b_1x2_disabled_by_evidence():
 
 
 def test_engine_b_ledger_settlement_independent(db, monkeypatch):
+    from fil import api_b
     from fil.engine_b import betting
     from fil.engine_b import pipeline as pb
 
@@ -197,6 +198,8 @@ def test_engine_b_ledger_settlement_independent(db, monkeypatch):
     ingest_records([rec("Team 0", "Team 1", ko, status="finished", hg=2, ag=1)], "football_data_uk")
     assert betting.settle_pending()["settled"] == 1
     assert betting.settle_pending()["settled"] == 0  # idempotent
+    row = api_b.performance()["ledger"][0]
+    assert row["status"] == "won" and row["settled_at"].endswith("Z")  # "Council news" dates a bet by it
     with session_scope() as s:
         assert s.scalars(select(EBBet)).one().status == "won"
         assert s.scalars(select(EBBankrollTransaction).order_by(EBBankrollTransaction.id.desc())).first().balance_after == betting.RISK.initial_bankroll + betting.RISK.stake  # won at 2.00

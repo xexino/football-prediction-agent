@@ -24,9 +24,10 @@ import { healthCauses } from "./lib/honesty";
 const Bets = React.lazy(() => import("./pages/Bets"));
 const Play = React.lazy(() => import("./pages/Play"));
 const Versus = React.lazy(() => import("./pages/Versus"));
+const News = React.lazy(() => import("./pages/News"));
 
 const NAV = [
-  ["/", "●", "Engine bets"], ["/play", "✚", "Place a bet"], ["/versus", "≷", "You vs engines"], ["/my-view", "☺", "My view"], ["/overview", "◎", "Overview"], ["/upcoming", "▤", "Upcoming"], ["/predictions", "∑", "Predictions"],
+  ["/", "●", "Engine bets"], ["/play", "✚", "Place a bet"], ["/versus", "≷", "You vs engines"], ["/news", "¶", "Council news"], ["/my-view", "☺", "My view"], ["/overview", "◎", "Overview"], ["/upcoming", "▤", "Upcoming"], ["/predictions", "∑", "Predictions"],
   ["/slip", "▣", "Virtual Bet Slip"], ["/history", "≡", "Results & History"], ["/analytics", "▲", "Analytics"],
   ["/sources", "⇅", "Data Sources"], ["/system", "♥", "System Health"],
 ];
@@ -147,6 +148,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
           {["/", "/bets"].map((p) => <Route key={p} path={p} element={<Bets />} />)}
           <Route path="/play" element={<Play />} />
           <Route path="/versus" element={<Versus />} />
+          {["/news", "/news/:id"].map((p) => <Route key={p} path={p} element={<News />} />)}
           <Route path="*" element={<Shell />} />
         </Routes>
       </React.Suspense>
