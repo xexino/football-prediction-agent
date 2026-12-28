@@ -17,6 +17,18 @@
  ],
  "meetings": [
   {
+   "at": "2026-12-28T00:50Z",
+   "report": "cycles/2026-12-28-0050-cycle.md",
+   "main": true,
+   "headline": "Seven more clubs get their real names back",
+   "story": "After Hearts, the council looked for other clubs our results service calls by a different name. It found seven, in Spain, Norway, Romania, Japan and Poland. All are fixed. No bets depended on them. The engines have no open bets tonight.",
+   "next": {
+    "ask": "Bet on Portugal on 29 and 30 December?",
+    "who": "engines",
+    "when": "As soon as the prices arrive. None have come yet."
+   }
+  },
+  {
    "at": "2026-12-27T18:50Z",
    "report": "cycles/2026-12-27-1850-cycle.md",
    "main": true,

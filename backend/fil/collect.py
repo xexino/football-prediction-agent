@@ -328,14 +328,24 @@ _EXPAND = {"weds": "wednesday", "rvs": "rovers", "peterboro": "peterborough", "w
 
 
 # TheSportsDB's event search only matches the START of "Home vs Away", so a home team whose football-data.co.uk name
-# is not a prefix of TheSportsDB's needs its search name here. Only the QUERY changes; matching stays strict
-# (names_match + league id + date + FT). Add an entry only after checking the TheSportsDB event name.
+# is not a prefix of TheSportsDB's needs its search name here. The same name also counts as a known name of the team
+# (collect_overdue_results), so one entry here is enough for a new team; matching stays strict (league id + date + both
+# teams + FT). Add an entry only after checking the TheSportsDB event name.
 SEARCH_NAME_HINTS = {
     "St. Gilloise": "Union Saint-Gilloise",   # BEL1; council cycle 2026-11-30 00:50 (open Engine B bet)
     "HamKam": "Hamarkameratene",              # NOR1; council cycle 2026-12-07 00:50 (open Engine A bet)
     "Hearts": "Heart of Midlothian",          # SCO1; council cycle 2026-12-27 18:50, like the next two
     "Amedspor": "Amed",                       # TUR1
     "Buyuksehyr": "Istanbul Basaksehir",      # TUR1
+    # council cycle 2026-12-28 00:50, each checked against a real event with the same score as ours
+    "Celta B": "Celta Fortuna",                           # ESP2
+    "Lillestrom": "Lillestrøm",                           # NOR1
+    "Univ. Craiova": "Universitatea Craiova",             # ROU1, like the next three
+    "U. Cluj": "Universitatea Cluj",
+    "Csikszereda M. Ciuc": "Csíkszereda Miercurea Ciuc",
+    "Sepsi Sf. Gheorghe": "Sepsi OSK",                    # matched through an alias already; needed for the search
+    "Urawa Reds": "Urawa Red Diamonds",                   # JPN1
+    "Wisla Plock": "Wisła Płock",                         # POL1
 }
 
 
@@ -428,7 +438,7 @@ def collect_overdue_results(now: datetime | None = None) -> dict:
         names: dict[int, set] = {t: set() for t in team_ids}
         canonical: dict[int, str] = {}
         for tid, name in s.execute(select(Team.id, Team.name).where(Team.id.in_(team_ids or [-1]))):
-            names[tid].add(normalize(name))
+            names[tid] |= {normalize(name), normalize(search_name(name))}
             canonical[tid] = name
         for tid, alias in s.execute(select(TeamAlias.team_id, TeamAlias.alias_norm).where(TeamAlias.team_id.in_(team_ids or [-1]))):
             names[tid].add(alias)
