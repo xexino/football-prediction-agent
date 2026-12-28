@@ -353,6 +353,7 @@ SEARCH_NAME_HINTS = {
     "Nordsjaelland": "FC Nordsjælland",                   # DEN1, needed for the search only
     "Malmo FF": "Malmö",                                  # SWE1, needed for the search only
     "Vasteras SK": "Västerås",                            # SWE1, needed for the search only
+    "Fylde": "AFC Fylde",                                 # ENG5, council cycle 2026-12-28 18:50, search only
 }
 
 
@@ -445,7 +446,7 @@ def collect_overdue_results(now: datetime | None = None) -> dict:
     Known limit: a settled bet is final. If football-data.co.uk later reports a different score, reconcile marks
     a conflict and logs an ERROR; the bet is not reversed."""
     from .db import Competition, Fixture, ResultObservation, Team, TeamAlias, VirtualBet, session_scope
-    from .ingest import reconcile
+    from .ingest import DUP_WINDOW, reconcile
     from sqlalchemy import select
     from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
@@ -457,11 +458,12 @@ def collect_overdue_results(now: datetime | None = None) -> dict:
             Fixture.home_goals.is_(None), Fixture.kickoff_utc < now - OVERDUE_AFTER,
             Fixture.kickoff_utc > now - OVERDUE_LOOKBACK)).all()
         # never give a result to the leftover copy of a duplicated match (its twin, under other team ids, is already
-        # finished): the match would count twice in both engines' history (council cycle 2026-11-27 00:50 skeptic)
+        # finished): the match would count twice in both engines' history (council cycle 2026-11-27 00:50 skeptic).
+        # DUP_WINDOW, not two days: ENG5 plays on 26 and 28 December (council cycle 2026-12-28 18:50)
         def _twin_finished(f) -> bool:
             return s.scalar(select(Fixture.id).where(
                 Fixture.competition_id == f.competition_id, Fixture.id != f.id, Fixture.status == "finished",
-                Fixture.kickoff_utc.between(f.kickoff_utc - timedelta(days=2), f.kickoff_utc + timedelta(days=2)),
+                Fixture.kickoff_utc.between(f.kickoff_utc - DUP_WINDOW, f.kickoff_utc + DUP_WINDOW),
                 (Fixture.home_team_id == f.home_team_id) | (Fixture.away_team_id == f.away_team_id)
                 | (Fixture.home_team_id == f.away_team_id) | (Fixture.away_team_id == f.home_team_id)).limit(1)) is not None
 
