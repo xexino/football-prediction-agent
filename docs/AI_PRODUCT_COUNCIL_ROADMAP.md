@@ -288,3 +288,5 @@ Earlier items keep their IDs; the council IDs reference them, so no duplicate is
 | 2026-12-28 00:50 cycle: seven more teams matched to their TheSportsDB names | IMPLEMENTED | 0 of 24 team matches had matched; 13/13 scores agree; one list now serves search and matching |
 | 2026-12-28 06:50 cycle: late-results check reads ø, ł, æ; twelve more clubs matched | IMPLEMENTED | 2 of 13 real events recognised before, 13 of 13 now; affected results had taken 51 h (median) instead of 5 h |
 | 2026-12-28 06:50 cycle: unrecognised club names reported in the results job (`name_mismatch`) | IMPLEMENTED | Found by hand in three cycles in a row; report only, never a result |
+| 2026-12-28 06:50 cycle: ø, ł, æ in the late-results check (#124) | VERIFIED | Anderlecht – St Truiden 2–2 live at 28 Dec 07:08 |
+| 2026-12-28 12:50 cycle: The Odds API as a second odds source | NOT NOW | 108 of 108 matches in the betting leagues had odds in time since 24 Nov; look again if a match kicks off without odds |
