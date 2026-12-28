@@ -1659,3 +1659,50 @@ def test_overdue_fallback_recognises_teams_by_their_thesportsdb_name(db, monkeyp
         got = {i: (s.get(Fixture, i).home_goals, s.get(Fixture, i).away_goals) for i in want}
     assert got == want
     assert out["still_overdue"] == 0
+
+
+REAL_SPELLINGS = [  # our home, our away, TheSportsDB home, away, league, day, score: real events, checked 2026-12-28
+    ("Anderlecht", "St Truiden", "Anderlecht", "Sint-Truiden", "4338", "2026-12-27", (2, 2)),
+    ("A. Lustenau", "Hartberg", "Austria Lustenau", "TSV Hartberg", "4621", "2026-12-11", (0, 5)),
+    ("Sonderjyske", "Brondby", "Sønderjyske", "Brøndby", "4340", "2026-11-27", (1, 1)),
+    ("Nordsjaelland", "Lyngby", "FC Nordsjælland", "Lyngby", "4340", "2026-12-06", (0, 0)),
+    ("Odense", "Nordsjaelland", "Odense BK", "FC Nordsjælland", "4340", "2026-11-30", (2, 1)),
+    ("Tromso", "Start", "Tromsø", "Start", "4358", "2026-12-06", (5, 0)),
+    ("Bodo/Glimt", "Sarpsborg 08", "Bodø/Glimt", "Sarpsborg 08", "4358", "2026-12-13", (1, 0)),
+    ("KFUM Oslo", "Fredrikstad", "KFUM-Kameratene Oslo", "Fredrikstad", "4358", "2026-12-06", (2, 1)),
+    ("Zaglebie", "Wisla", "Zagłębie Lubin", "Wisła Kraków", "4422", "2026-12-04", (1, 0)),
+    ("Slask Wroclaw", "Gornik Zabrze", "Śląsk Wrocław", "Górnik Zabrze", "4422", "2026-12-12", (1, 1)),
+    ("Widzew Lodz", "Zaglebie", "Widzew Łódź", "Zagłębie Lubin", "4422", "2026-11-28", (2, 0)),
+    ("Malmo FF", "Brommapojkarna", "Malmö", "Brommapojkarna", "4347", "2026-11-29", (1, 1)),
+    ("Vasteras SK", "Hammarby", "Västerås", "Hammarby", "4347", "2026-11-29", (1, 0)),
+]
+
+
+@pytest.mark.parametrize("home,away,th,ta,league,day,score", REAL_SPELLINGS, ids=[f"{r[0]}-{r[1]}" for r in REAL_SPELLINGS])
+def test_overdue_fallback_reads_special_letters(home, away, th, ta, league, day, score):
+    """Council 2026-12-28 06:50: normalize() drops ø, ł and æ, so clubs like Tromsø, Brøndby or Wisła never matched."""
+    from fil.collect import name_mismatches, overdue_events_to_results, search_name, spellings
+
+    fx = [{"id": 1, "date": day, "home_names": spellings(home) | spellings(search_name(home)),
+           "away_names": spellings(away) | spellings(search_name(away))}]
+    ev = [_ev(home=th, away=ta, hg=str(score[0]), ag=str(score[1]), league=league, day=day)]
+    assert overdue_events_to_results(ev, league, fx) == [(1, *score)]
+    assert name_mismatches(ev, league, fx) == set()
+
+
+def test_overdue_fallback_reports_half_recognised_matches():
+    """A match with only one known team is reported for a human check; it never becomes a result."""
+    from fil.collect import name_mismatches, overdue_events_to_results
+    from fil.teamnames import normalize
+
+    fx = [{"id": 1, "date": "2026-12-27", "home_names": {"anderlecht"}, "away_names": {"st truiden"}}]
+    ev = [_ev(home="Anderlecht", away="Sint-Truiden", hg="2", ag="2", league="4338", day="2026-12-27")]
+    assert overdue_events_to_results(ev, "4338", fx) == []
+    assert name_mismatches(ev, "4338", fx) == {"st truiden = Sint-Truiden?"}
+    assert name_mismatches(ev, "4422", fx) == set()                                       # another league
+    assert name_mismatches(ev, "4338", [{**fx[0], "date": "2026-12-26"}]) == set()        # another day
+    other = [_ev(home="Genk", away="Lommel", hg="0", ag="1", league="4338", day="2026-12-27")]
+    assert name_mismatches(other, "4338", fx) == set()                                    # no team of ours
+    assert name_mismatches(ev, "4338", [{**fx[0], "away_names": set()}]) == {"? = Sint-Truiden?"}  # does not crash
+    # normalize() itself must not change: its output is stored in the alias table and decides team identity
+    assert (normalize("Tromsø"), normalize("Wisła Kraków")) == ("troms", "wisa krakow")
