@@ -1706,3 +1706,45 @@ def test_overdue_fallback_reports_half_recognised_matches():
     assert name_mismatches(ev, "4338", [{**fx[0], "away_names": set()}]) == {"? = Sint-Truiden?"}  # does not crash
     # normalize() itself must not change: its output is stored in the alias table and decides team identity
     assert (normalize("Tromsø"), normalize("Wisła Kraków")) == ("troms", "wisa krakow")
+
+
+def test_overdue_fallback_asks_for_both_holiday_rounds(db, monkeypatch):
+    """Council 2026-12-28 18:50: ENG5 played on 26 and 28 December, both at 15:00. The duplicate guard looked two days
+    back, took the finished 26 December match for a twin and never asked for eight results of 28 December."""
+    from fil import collect
+    from fil.db import Competition, Fixture, Team, session_scope
+    from fil.timeutil import utcnow
+    from sqlalchemy import select
+
+    ko = utcnow().replace(minute=0, second=0, microsecond=0) - timedelta(hours=5)
+    day = ko.strftime("%Y-%m-%d")
+    with session_scope() as s:
+        comp = s.scalar(select(Competition).where(Competition.code == "ENG5"))
+        teams = [Team(name=n, country="England") for n in ("Sutton", "Southend", "Yeovil", "Hornchurch")]
+        s.add_all(teams); s.flush()
+        sutton, southend, yeovil, hornchurch = (t.id for t in teams)
+
+        def add(home, away, k, score=None):
+            f = Fixture(competition_id=comp.id, season="2026", home_team_id=home, away_team_id=away, kickoff_utc=k,
+                        match_date=k.strftime("%Y-%m-%d"), neutral=False, status="finished" if score else "scheduled",
+                        home_goals=score[0] if score else None, away_goals=score[1] if score else None,
+                        first_seen_source="football_data_uk", external_ids={})
+            s.add(f); s.flush()
+            return f.id
+
+        add(yeovil, sutton, ko - timedelta(days=2), (3, 0))          # exactly 48 h earlier, as on Boxing Day
+        add(southend, hornchurch, ko - timedelta(days=2), (2, 1))
+        second = add(sutton, southend, ko)
+
+    def fake(endpoint, params, ttl=None):
+        tsdb.last_from_cache = False
+        return [_ev(home="Sutton United", away="Southend United", hg="0", ag="3", league="4590", day=day)], "u", utcnow()
+
+    tsdb = collect.provider("thesportsdb")
+    monkeypatch.setattr(tsdb, "_events", fake)
+    monkeypatch.setattr(collect, "provider", lambda k: tsdb)
+    out = collect.collect_overdue_results()
+    assert out["overdue_fixtures"] == 1 and out["results_found"] == 1
+    with session_scope() as s:
+        f = s.get(Fixture, second)
+        assert (f.home_goals, f.away_goals) == (0, 3)

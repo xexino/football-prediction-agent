@@ -17,6 +17,18 @@
  ],
  "meetings": [
   {
+   "at": "2026-12-28T18:50Z",
+   "report": "cycles/2026-12-28-1850-cycle.md",
+   "main": true,
+   "headline": "Two matches in 48 hours confused our system",
+   "story": "England’s fifth tier played on 26 and 28 December. Our system took the second round for a copy of the first and never asked for eight results. That is fixed. In Portugal, two matches were being played during the meeting. The engines had no bets on them.",
+   "next": {
+    "ask": "Bet on Portugal and Scotland on 29 and 30 December?",
+    "who": "engines",
+    "when": "When the prices arrive. None have come yet."
+   }
+  },
+  {
    "at": "2026-12-28T12:50Z",
    "report": "cycles/2026-12-28-1250-cycle.md",
    "main": false,
