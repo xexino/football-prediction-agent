@@ -284,3 +284,5 @@ Earlier items keep their IDs; the council IDs reference them, so no duplicate is
 | 2026-12-27 Skills for the council (owner request) | IMPLEMENTED | seven skills from gsarig/skills; each council member and each seat of the 6-hourly meeting has its own skills |
 | 2026-12-27 18:50 cycle: Hearts, Amedspor, Buyuksehyr matched to their TheSportsDB names | IMPLEMENTED | 0 of 13 matches had matched; results waited 17–83 h; 7/7 scores agree with football-data.co.uk |
 | 2026-12-27 18:50 cycle: betting leagues first in the late-results check | DEFERRED | Would not have fixed Hearts; measure the delay again after the name fix |
+| 2026-12-27 18:50 cycle: Hearts, Amedspor, Buyuksehyr names (#122) | VERIFIED | Hearts – Hibernian 1–0 live; no overdue result in a betting league at 28 Dec 00:50 |
+| 2026-12-28 00:50 cycle: seven more teams matched to their TheSportsDB names | IMPLEMENTED | 0 of 24 team matches had matched; 13/13 scores agree; one list now serves search and matching |

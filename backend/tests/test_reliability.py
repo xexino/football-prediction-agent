@@ -1615,3 +1615,47 @@ def test_betting_league_teams_with_other_names_at_thesportsdb():
     ghana = _ev(home="Hearts of Oak", away="Hibernian", hg="2", ag="2", league="4974", day="2026-12-27")
     fx = [{"id": 1, "date": "2026-12-27", "home_names": {"hearts"}, "away_names": {"hibernian"}}]
     assert overdue_events_to_results([ghana], "4330", fx) == []  # kept apart by the league
+
+
+def test_overdue_fallback_recognises_teams_by_their_thesportsdb_name(db, monkeypatch):
+    """Council 2026-12-28 00:50: seven more teams never matched (Sepsi only through a stored alias). The name used for
+    the search now also counts as a known name of the team, so one entry is enough. Names and scores below are real
+    TheSportsDB events."""
+    from fil import collect
+    from fil.db import Competition, Fixture, Team, session_scope
+    from fil.timeutil import utcnow
+    from sqlalchemy import select
+
+    real = [("ESP2", "4400", "Las Palmas", "Celta B", "Las Palmas", "Celta Fortuna", 1, 1),
+            ("NOR1", "4358", "Kristiansund", "Lillestrom", "Kristiansund", "Lillestrøm", 4, 0),
+            ("ROU1", "4691", "Petrolul", "Univ. Craiova", "Petrolul Ploiești", "Universitatea Craiova", 0, 1),
+            ("ROU1", "4691", "Sepsi Sf. Gheorghe", "Csikszereda M. Ciuc", "Sepsi OSK", "Csíkszereda Miercurea Ciuc", 4, 1),
+            ("ROU1", "4691", "UTA Arad", "U. Cluj", "UTA Arad", "Universitatea Cluj", 2, 3),
+            ("JPN1", "4633", "V-Varen Nagasaki", "Urawa Reds", "V-Varen Nagasaki", "Urawa Red Diamonds", 1, 1),
+            ("POL1", "4422", "Wisla Plock", "Lech Poznan", "Wisła Płock", "Lech Poznań", 1, 1)]
+    ko = utcnow().replace(minute=0, second=0, microsecond=0) - timedelta(hours=30)
+    day, want = ko.strftime("%Y-%m-%d"), {}
+    with session_scope() as s:
+        for code, _, home, away, _, _, hg, ag in real:
+            comp = s.scalar(select(Competition).where(Competition.code == code))
+            h, a = Team(name=home, country="x"), Team(name=away, country="x")
+            s.add_all([h, a]); s.flush()
+            f = Fixture(competition_id=comp.id, season="2026", home_team_id=h.id, away_team_id=a.id, kickoff_utc=ko,
+                        match_date=day, neutral=False, status="scheduled", first_seen_source="football_data_uk", external_ids={})
+            s.add(f); s.flush()
+            want[f.id] = (hg, ag)
+
+    def fake(endpoint, params, ttl=None):
+        tsdb.last_from_cache = False
+        found = [_ev(home=th, away=ta, hg=str(hg), ag=str(ag), league=lg, day=day)
+                 for _, lg, _, _, th, ta, hg, ag in real if params.get("l") == lg]
+        return found, "u", utcnow()
+
+    tsdb = collect.provider("thesportsdb")
+    monkeypatch.setattr(tsdb, "_events", fake)
+    monkeypatch.setattr(collect, "provider", lambda k: tsdb)
+    out = collect.collect_overdue_results()
+    with session_scope() as s:
+        got = {i: (s.get(Fixture, i).home_goals, s.get(Fixture, i).away_goals) for i in want}
+    assert got == want
+    assert out["still_overdue"] == 0
