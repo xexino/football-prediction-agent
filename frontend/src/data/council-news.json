@@ -17,6 +17,18 @@
  ],
  "meetings": [
   {
+   "at": "2026-12-28T12:50Z",
+   "report": "cycles/2026-12-28-1250-cycle.md",
+   "main": false,
+   "headline": "Prices come late, but never too late so far",
+   "story": "The council checked whether slow prices cost us bets. They did not: since 24 November, all 108 matches in our three leagues had prices before kick-off. The closest call was just over an hour. Nothing needed changing. API-Football refused the account again.",
+   "next": {
+    "ask": "Bet on Portugal and Scotland on 29 and 30 December?",
+    "who": "engines",
+    "when": "When the prices arrive, perhaps only on the morning of the match."
+   }
+  },
+  {
    "at": "2026-12-28T06:50Z",
    "report": "cycles/2026-12-28-0650-cycle.md",
    "main": true,
