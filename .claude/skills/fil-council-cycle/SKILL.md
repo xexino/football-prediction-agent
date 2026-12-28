@@ -18,7 +18,8 @@ Follow `fil-guardrails` throughout. The CFO is paused (no CFO work, no betting-r
 ## 2. Meeting (parallel, read-only sub-agents)
 Brief each agent with the snapshot paths, what changed last cycle and what is deferred.
 - **Ops/reliability:** slots vs runs (`backend/fil/ops/schedule.py`), dispatcher hand-overs, gate skips, provider
-  errors/429s with timestamps from job logs, step durations (`job_runs`), overdue results.
+  errors/429s with timestamps from job logs, step durations (`job_runs`), overdue results. A `name_mismatch` in the
+  results job means a club has another name at TheSportsDB: check the event, then add it to `SEARCH_NAME_HINTS`.
 - **Data & results:** web-verify a sample of new results (search snippets; no forbidden scraping), conflicts,
   duplicates, ledgers of both engines, prediction coverage.
 - **UI/console:** Playwright crawl of every route (desktop 1366×900 + iPhone 13), console/network errors, numbers vs the

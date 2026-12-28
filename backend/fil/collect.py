@@ -346,11 +346,36 @@ SEARCH_NAME_HINTS = {
     "Sepsi Sf. Gheorghe": "Sepsi OSK",                    # matched through an alias already; needed for the search
     "Urawa Reds": "Urawa Red Diamonds",                   # JPN1
     "Wisla Plock": "Wisła Płock",                         # POL1
+    # council cycle 2026-12-28 06:50, checked the same way
+    "St Truiden": "Sint-Truiden",                         # BEL1
+    "A. Lustenau": "Austria Lustenau",                    # AUT1
+    "KFUM Oslo": "KFUM-Kameratene Oslo",                  # NOR1
+    "Nordsjaelland": "FC Nordsjælland",                   # DEN1, needed for the search only
+    "Malmo FF": "Malmö",                                  # SWE1, needed for the search only
+    "Vasteras SK": "Västerås",                            # SWE1, needed for the search only
 }
 
 
 def search_name(name: str) -> str:
     return SEARCH_NAME_HINTS.get(name, name)
+
+
+# Letters that normalize() drops because they have no accent to strip ("Tromsø" -> "troms", "Wisła" -> "wisa"), so
+# every such club in NOR1, DEN1 and POL1 went unmatched (council cycle 2026-12-28 06:50). Spelled out here only, not in
+# normalize(): that one also decides team identity, and its output is stored in the alias table.
+_LETTERS = str.maketrans({"ø": "o", "Ø": "O", "ł": "l", "Ł": "L", "æ": "ae", "Æ": "Ae", "ı": "i", "đ": "d", "Đ": "D",
+                          "ß": "ss", "œ": "oe", "Œ": "Oe"})
+
+
+def spellings(name: str) -> set[str]:
+    """The normalised name, with those letters dropped (as in stored aliases) and spelled out."""
+    from .teamnames import normalize
+
+    return {normalize(name or ""), normalize((name or "").translate(_LETTERS))} - {""}
+
+
+def _same_team(event_name: str, known: set[str]) -> bool:
+    return any(names_match(e, k) for e in spellings(event_name) for k in known)
 
 
 def names_match(a: str, b: str) -> bool:
@@ -373,8 +398,6 @@ def overdue_events_to_results(events: list[dict], league_id: str, fixtures: list
     to this league, and whose BOTH team names match the fixture's known names (canonical name or an alias
     already in the DB, normalised; see names_match). Nothing created. `fixtures`: dicts with id, date,
     home_names, away_names (sets of normalised names) — only the overdue fixtures of that league and date."""
-    from .teamnames import normalize
-
     out = []
     for e in events:
         if str(e.get("idLeague") or "") != league_id or (e.get("strStatus") or "") not in FINAL_STATUSES:
@@ -385,9 +408,8 @@ def overdue_events_to_results(events: list[dict], league_id: str, fixtures: list
             hg, ag = int(e.get("intHomeScore")), int(e.get("intAwayScore"))
         except (TypeError, ValueError):
             continue
-        hn, an = normalize(e.get("strHomeTeam") or ""), normalize(e.get("strAwayTeam") or "")
         hits = [f for f in fixtures if f["date"] == (e.get("dateEvent") or "")
-                and any(names_match(hn, x) for x in f["home_names"]) and any(names_match(an, x) for x in f["away_names"])]
+                and _same_team(e.get("strHomeTeam"), f["home_names"]) and _same_team(e.get("strAwayTeam"), f["away_names"])]
         if len(hits) == 1 and 0 <= hg <= 20 and 0 <= ag <= 20:
             out.append((hits[0]["id"], hg, ag))
     # the other direction too: a fixture claimed by two events (e.g. a TheSportsDB duplicate) is dropped
@@ -395,6 +417,24 @@ def overdue_events_to_results(events: list[dict], league_id: str, fixtures: list
     for fid, _, _ in out:
         per_fixture[fid] = per_fixture.get(fid, 0) + 1
     return [r for r in out if per_fixture[r[0]] == 1]
+
+
+def name_mismatches(events: list[dict], league_id: str, fixtures: list[dict]) -> set[str]:
+    """Same league and date, but only ONE of the two teams is recognised. A team plays once a day, so the other one is
+    almost surely ours under another name: reported in the job summary, never used as a result. To fix one, check the
+    event and add the name to SEARCH_NAME_HINTS."""
+    out = set()
+    for e in events:
+        if str(e.get("idLeague") or "") != league_id:
+            continue
+        for f in fixtures:
+            if f["date"] != (e.get("dateEvent") or ""):
+                continue
+            home, away = _same_team(e.get("strHomeTeam"), f["home_names"]), _same_team(e.get("strAwayTeam"), f["away_names"])
+            if home != away:
+                ours, theirs = (f["away_names"], e.get("strAwayTeam")) if home else (f["home_names"], e.get("strHomeTeam"))
+                out.add(f"{min(ours, default='?')} = {theirs}?")
+    return out
 
 
 def collect_overdue_results(now: datetime | None = None) -> dict:
@@ -406,7 +446,6 @@ def collect_overdue_results(now: datetime | None = None) -> dict:
     a conflict and logs an ERROR; the bet is not reversed."""
     from .db import Competition, Fixture, ResultObservation, Team, TeamAlias, VirtualBet, session_scope
     from .ingest import reconcile
-    from .teamnames import normalize
     from sqlalchemy import select
     from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
@@ -438,7 +477,7 @@ def collect_overdue_results(now: datetime | None = None) -> dict:
         names: dict[int, set] = {t: set() for t in team_ids}
         canonical: dict[int, str] = {}
         for tid, name in s.execute(select(Team.id, Team.name).where(Team.id.in_(team_ids or [-1]))):
-            names[tid] |= {normalize(name), normalize(search_name(name))}
+            names[tid] |= spellings(name) | spellings(search_name(name))
             canonical[tid] = name
         for tid, alias in s.execute(select(TeamAlias.team_id, TeamAlias.alias_norm).where(TeamAlias.team_id.in_(team_ids or [-1]))):
             names[tid].add(alias)
@@ -477,6 +516,11 @@ def collect_overdue_results(now: datetime | None = None) -> dict:
                     log("INFO", "collect", f"overdue result from TheSportsDB (single source until football-data.co.uk "
                                            f"publishes): fixture {fid} {hg}-{ag}")
 
+    def take(res, code: str, fixtures: list[dict]) -> None:
+        record(overdue_events_to_results(res[0], OVERDUE_TSDB_LEAGUE[code], fixtures), res[1])
+        if odd := name_mismatches(res[0], OVERDUE_TSDB_LEAGUE[code], fixtures):
+            out["name_mismatch"] = sorted(odd | set(out.get("name_mismatch", [])))
+
     def ask(endpoint: str, params: dict, ttl: int):
         """One budgeted call; None = stop the whole fallback (rate limit / stale cache / budget spent)."""
         if out["asked"] + len(out["errors"]) >= OVERDUE_MAX_CALLS:
@@ -500,7 +544,7 @@ def collect_overdue_results(now: datetime | None = None) -> dict:
         res = ask("searchevents.php", {"e": search_name(fx["home_query"]).replace(" ", "_"), "d": day}, SEARCH_TTL)
         if res is None:
             return False
-        record(overdue_events_to_results(res[0], OVERDUE_TSDB_LEAGUE[code], [fx]), res[1])
+        take(res, code, [fx])
         return True
 
     def day_ttl(day: str) -> int:
@@ -524,7 +568,7 @@ def collect_overdue_results(now: datetime | None = None) -> dict:
         if res is None:
             ok = False
             break
-        record(overdue_events_to_results(res[0], OVERDUE_TSDB_LEAGUE[code], by_pair[(code, day)]), res[1])
+        take(res, code, by_pair[(code, day)])
     # 3) per-fixture search for what the capped lists did not contain, newest day first
     for code, day, fx in (sorted((t for t in items if t[2]["id"] not in done and not t[2]["bet"]), key=newest) if ok else []):
         if not search(code, day, fx):

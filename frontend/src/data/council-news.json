@@ -17,6 +17,18 @@
  ],
  "meetings": [
   {
+   "at": "2026-12-28T06:50Z",
+   "report": "cycles/2026-12-28-0650-cycle.md",
+   "main": true,
+   "headline": "How the ø in Tromsø cost us two days",
+   "story": "Our check for late results deleted letters like ø and ł, so it never recognised clubs such as Tromsø, Brøndby or Wisła Kraków. Their results came about two days late. Twelve more clubs are fixed, and the system now reports any name it does not recognise. No bets depended on them.",
+   "next": {
+    "ask": "Bet on Portugal on 29 and 30 December?",
+    "who": "engines",
+    "when": "When the prices arrive, perhaps only on the morning of the match."
+   }
+  },
+  {
    "at": "2026-12-28T00:50Z",
    "report": "cycles/2026-12-28-0050-cycle.md",
    "main": true,

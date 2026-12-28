@@ -286,3 +286,5 @@ Earlier items keep their IDs; the council IDs reference them, so no duplicate is
 | 2026-12-27 18:50 cycle: betting leagues first in the late-results check | DEFERRED | Would not have fixed Hearts; measure the delay again after the name fix |
 | 2026-12-27 18:50 cycle: Hearts, Amedspor, Buyuksehyr names (#122) | VERIFIED | Hearts – Hibernian 1–0 live; no overdue result in a betting league at 28 Dec 00:50 |
 | 2026-12-28 00:50 cycle: seven more teams matched to their TheSportsDB names | IMPLEMENTED | 0 of 24 team matches had matched; 13/13 scores agree; one list now serves search and matching |
+| 2026-12-28 06:50 cycle: late-results check reads ø, ł, æ; twelve more clubs matched | IMPLEMENTED | 2 of 13 real events recognised before, 13 of 13 now; affected results had taken 51 h (median) instead of 5 h |
+| 2026-12-28 06:50 cycle: unrecognised club names reported in the results job (`name_mismatch`) | IMPLEMENTED | Found by hand in three cycles in a row; report only, never a result |
