@@ -17,6 +17,18 @@
  ],
  "meetings": [
   {
+   "at": "2026-12-29T00:50Z",
+   "report": "cycles/2026-12-29-0050-cycle.md",
+   "main": true,
+   "headline": "Two lost scores found after 17 days",
+   "story": "Kilmarnock–Dundee and Malaga–Barcelona had no result, because one source sent a wrong score too early. It corrected itself later, but our system never asked again. Now it does. The council also compared forecasts: on 78 matches, our engines are level with the bookmakers, not better.",
+   "next": {
+    "ask": "Bet on Portugal tonight and Scotland on Wednesday?",
+    "who": "engines",
+    "when": "When the prices arrive. None have come yet."
+   }
+  },
+  {
    "at": "2026-12-28T18:50Z",
    "report": "cycles/2026-12-28-1850-cycle.md",
    "main": true,

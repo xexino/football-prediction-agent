@@ -1748,3 +1748,63 @@ def test_overdue_fallback_asks_for_both_holiday_rounds(db, monkeypatch):
     with session_scope() as s:
         f = s.get(Fixture, second)
         assert (f.home_goals, f.away_goals) == (0, 3)
+
+
+@pytest.mark.parametrize("answer,resolved", [((3, 1), True), ((2, 1), False), ((2, 2), False), (None, False)],
+                         ids=["corrected", "same wrong score", "third score", "not listed"])
+def test_conflicting_result_is_asked_again(db, monkeypatch, answer, resolved):
+    """Council 2026-12-29 00:50: TheSportsDB first said Kilmarnock 2-1 Dundee, football-data.co.uk 3-1. TheSportsDB
+    corrected itself, but nothing asked again and the match had no result for 17 days. The rule itself is unchanged:
+    while sources disagree there is no result."""
+    from fil import collect, health
+    from fil.db import Competition, Fixture, ResultObservation, Team, session_scope
+    from fil.ingest import reconcile
+    from fil.timeutil import utcnow
+    from sqlalchemy import select
+
+    ko = utcnow().replace(minute=0, second=0, microsecond=0) - timedelta(days=17)
+    day = ko.strftime("%Y-%m-%d")
+    with session_scope() as s:
+        comp = s.scalar(select(Competition).where(Competition.code == "SCO1"))
+        h, a = Team(name="Kilmarnock", country="Scotland"), Team(name="Dundee", country="Scotland")
+        s.add_all([h, a]); s.flush()
+        f = Fixture(competition_id=comp.id, season="2026", home_team_id=h.id, away_team_id=a.id, kickoff_utc=ko, match_date=day,
+                    neutral=False, status="scheduled", first_seen_source="football_data_uk", external_ids={})
+        s.add(f); s.flush()
+        fid = f.id
+        for src, hg, ag, hours in (("thesportsdb", 2, 1, 7), ("football_data_uk", 3, 1, 60)):
+            s.add(ResultObservation(fixture_id=fid, source=src, status="finished", home_goals=hg, away_goals=ag,
+                                    retrieved_at=ko + timedelta(hours=hours)))
+        s.flush()
+        reconcile(s, f)
+        assert f.result_conflict and f.status == "unknown"
+    before = health.compute(include_db_check=False)["components"]["results"]
+    assert before["conflicts"] == [fid] and before["state"] == "DEGRADED" and "sources disagree" in before["detail"]
+
+    def fake(endpoint, params, ttl=None):
+        assert params == {"e": "Kilmarnock", "d": day}
+        ev = [_ev(home="Kilmarnock", away="Dundee", hg=str(answer[0]), ag=str(answer[1]), league="4330", day=day)] if answer else []
+        return ev, "u", utcnow()
+
+    tsdb = collect.provider("thesportsdb")
+    monkeypatch.setattr(tsdb, "_events", fake)
+    monkeypatch.setattr(collect, "provider", lambda k: tsdb)
+    out = collect.recheck_conflicts()
+    assert (out["conflicts"], out["asked"], out["resolved"]) == (1, 1, int(resolved))
+    with session_scope() as s:
+        f = s.get(Fixture, fid)
+        assert (f.status, f.home_goals, f.away_goals) == (("finished", 3, 1) if resolved else ("unknown", None, None))
+        assert f.result_conflict is not resolved
+        first = s.scalar(select(ResultObservation).where(ResultObservation.fixture_id == fid).order_by(ResultObservation.id))
+        assert (first.home_goals, first.away_goals) == (2, 1)      # the early report is kept, never rewritten
+    after = health.compute(include_db_check=False)["components"]["results"]
+    assert after["conflicts"] == ([] if resolved else [fid])
+    if resolved:
+        assert collect.recheck_conflicts()["conflicts"] == 0       # nothing left to ask
+
+
+def test_conflicts_are_asked_again_before_bets_settle():
+    from fil.jobs import _steps_results
+
+    names = [n for n, *_ in _steps_results()]
+    assert names.index("overdue_results") < names.index("conflicts") < names.index("settle")

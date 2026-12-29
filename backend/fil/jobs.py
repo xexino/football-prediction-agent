@@ -30,6 +30,7 @@ def _steps_results():
     return [("results", lambda: collect.collect_history(full=False), False),
             # football-data.co.uk is 2-3 days late for Serie B / League One / Two / Scottish Prem.
             ("overdue_results", collect.collect_overdue_results, False),
+            ("conflicts", collect.recheck_conflicts, False),  # sources disagree: ask again, before settling
             # data only; runs 03:00-11:00 UTC and once per day (catch-up if the daily run failed)
             ("apif_collect", apif_collect.collect, False),
             ("injuries", injuries.collect, False),  # data and display only; one read per league and day

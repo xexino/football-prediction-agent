@@ -438,6 +438,21 @@ def name_mismatches(events: list[dict], league_id: str, fixtures: list[dict]) ->
     return out
 
 
+def _known_names(s, team_ids: set[int]) -> tuple[dict[int, set], dict[int, str]]:
+    """Per team: every normalised name we know (own name, TheSportsDB name, stored aliases), and its own name."""
+    from .db import Team, TeamAlias
+    from sqlalchemy import select
+
+    names: dict[int, set] = {t: set() for t in team_ids}
+    canonical: dict[int, str] = {}
+    for tid, name in s.execute(select(Team.id, Team.name).where(Team.id.in_(team_ids or [-1]))):
+        names[tid] |= spellings(name) | spellings(search_name(name))
+        canonical[tid] = name
+    for tid, alias in s.execute(select(TeamAlias.team_id, TeamAlias.alias_norm).where(TeamAlias.team_id.in_(team_ids or [-1]))):
+        names[tid].add(alias)
+    return names, canonical
+
+
 def collect_overdue_results(now: datetime | None = None) -> dict:
     """For fixtures >3 h past kick-off without a result: TheSportsDB's by-day list per (league, date), cached 12 h
     because the free key returns only ~3 events; then a per-fixture event search for the rest (open bets first,
@@ -445,7 +460,7 @@ def collect_overdue_results(now: datetime | None = None) -> dict:
     Matches (see overdue_events_to_results) are recorded as `thesportsdb` result observations. Settlement then follows the normal rules.
     Known limit: a settled bet is final. If football-data.co.uk later reports a different score, reconcile marks
     a conflict and logs an ERROR; the bet is not reversed."""
-    from .db import Competition, Fixture, ResultObservation, Team, TeamAlias, VirtualBet, session_scope
+    from .db import Competition, Fixture, ResultObservation, VirtualBet, session_scope
     from .ingest import DUP_WINDOW, reconcile
     from sqlalchemy import select
     from sqlalchemy.dialects.sqlite import insert as sqlite_insert
@@ -476,13 +491,7 @@ def collect_overdue_results(now: datetime | None = None) -> dict:
         bet_fx = (set(s.scalars(select(VirtualBet.fixture_id).where(VirtualBet.fixture_id.in_(ids), VirtualBet.status == "pending")))
                   | set(s.scalars(select(EBBet.fixture_id).where(EBBet.fixture_id.in_(ids), EBBet.status == "pending"))))
         team_ids = {t for f in fx for t in (f.home_team_id, f.away_team_id)}
-        names: dict[int, set] = {t: set() for t in team_ids}
-        canonical: dict[int, str] = {}
-        for tid, name in s.execute(select(Team.id, Team.name).where(Team.id.in_(team_ids or [-1]))):
-            names[tid] |= spellings(name) | spellings(search_name(name))
-            canonical[tid] = name
-        for tid, alias in s.execute(select(TeamAlias.team_id, TeamAlias.alias_norm).where(TeamAlias.team_id.in_(team_ids or [-1]))):
-            names[tid].add(alias)
+        names, canonical = _known_names(s, team_ids)
         by_pair: dict[tuple[str, str], list[dict]] = {}
         for f in fx:
             d = f.kickoff_utc.strftime("%Y-%m-%d")
@@ -578,4 +587,62 @@ def collect_overdue_results(now: datetime | None = None) -> dict:
     if out["errors"] and not out["asked"]:
         tsdb.mark_error("; ".join(out["errors"])[:900], requests=len(out["errors"]))
     out["still_overdue"] = out["overdue_fixtures"] - len(done)
+    return out
+
+
+CONFLICT_LOOKBACK = timedelta(days=30)
+CONFLICT_MAX_CALLS = 3
+
+
+def recheck_conflicts(now: datetime | None = None) -> dict:
+    """Ask TheSportsDB again about matches whose sources disagree on the score. It sometimes reports a match as finished
+    too early (74 minutes after kick-off on 2026-12-12) and corrects itself later, but nothing asked again, so
+    Kilmarnock-Dundee and Malaga-Barcelona had no result for 17 days (council cycle 2026-12-29 00:50).
+    No score is chosen here: the new answer is stored as one more observation and `reconcile` decides as always. If the
+    sources still disagree, the match stays without a result."""
+    from .db import Competition, Fixture, ResultObservation, session_scope
+    from .ingest import reconcile
+    from sqlalchemy import select
+    from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+
+    now = now or utcnow()
+    tsdb = provider("thesportsdb")
+    with session_scope() as s:
+        league = {c.id: OVERDUE_TSDB_LEAGUE.get(c.code) or (c.sources or {}).get("tsdb") for c in s.scalars(select(Competition))}
+        fx = [f for f in s.scalars(select(Fixture).where(
+                  Fixture.result_conflict.is_(True), Fixture.kickoff_utc > now - CONFLICT_LOOKBACK,
+                  Fixture.kickoff_utc < now - OVERDUE_AFTER).order_by(Fixture.kickoff_utc.desc()))
+              if league.get(f.competition_id) and s.scalar(select(ResultObservation.id).where(
+                  ResultObservation.fixture_id == f.id, ResultObservation.source == tsdb.key).limit(1))]
+        names, canonical = _known_names(s, {t for f in fx for t in (f.home_team_id, f.away_team_id)})
+        todo = [(str(league[f.competition_id]), canonical[f.home_team_id],
+                 dict(id=f.id, date=f.kickoff_utc.strftime("%Y-%m-%d"), home_names=names[f.home_team_id],
+                      away_names=names[f.away_team_id])) for f in fx]
+    out = {"conflicts": len(todo), "asked": 0, "resolved": 0, "errors": []}
+    if not todo:
+        return out
+    skipped = _skip_if_open(tsdb)
+    if skipped:
+        return {**out, **skipped}
+    stale0 = getattr(tsdb, "stale_served", 0)
+    for league_id, home, f in todo[:CONFLICT_MAX_CALLS]:
+        try:
+            events, _, ts = tsdb._events("searchevents.php", {"e": search_name(home).replace(" ", "_"), "d": f["date"]}, ttl=SEARCH_TTL)
+        except ProviderError as e:
+            out["errors"].append(str(e))
+            break
+        if getattr(tsdb, "stale_served", 0) > stale0:  # an old cached answer proves nothing
+            break
+        out["asked"] += 1
+        for fid, hg, ag in overdue_events_to_results(events, league_id, [f]):
+            with session_scope() as s:
+                s.execute(sqlite_insert(ResultObservation).values(
+                    fixture_id=fid, source=tsdb.key, status="finished", home_goals=hg, away_goals=ag,
+                    retrieved_at=ts or utcnow()).on_conflict_do_nothing())
+                row = s.get(Fixture, fid)
+                reconcile(s, row)
+                row.updated_at = utcnow()
+                if not row.result_conflict:
+                    out["resolved"] += 1
+                    log("INFO", "collect", f"sources agree again on fixture {fid}: {row.home_goals}-{row.away_goals} ({row.result_source})")
     return out
