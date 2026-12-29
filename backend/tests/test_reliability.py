@@ -1808,3 +1808,42 @@ def test_conflicts_are_asked_again_before_bets_settle():
 
     names = [n for n, *_ in _steps_results()]
     assert names.index("overdue_results") < names.index("conflicts") < names.index("settle")
+
+
+@pytest.mark.parametrize("twin,counted", [("finished", False), ("scheduled", True), ("reverse", True), ("a week earlier", True)])
+def test_copy_under_a_wrong_league_is_not_overdue(db, twin, counted):
+    """Council 2026-12-29 06:50: football-data.co.uk listed Barnsley-Milton Keynes under the Championship and three hours
+    later under League One. The first copy never got a result and kept System Health STALE for two weeks. Only a finished
+    match of the same teams, same home side, on the same days in another league explains a missing result."""
+    from fil import health
+    from fil.db import Competition, Fixture, Team, session_scope
+    from fil.timeutil import utcnow
+    from sqlalchemy import select
+
+    ko = utcnow().replace(minute=0, second=0, microsecond=0) - timedelta(days=5)
+    with session_scope() as s:
+        comps = {c.code: c for c in s.scalars(select(Competition).where(Competition.code.in_(("ENG2", "ENG3"))))}
+        for c in comps.values():
+            c.eligible = True
+        h, a = Team(name="Barnsley", country="England"), Team(name="Milton Keynes Dons", country="England")
+        s.add_all([h, a]); s.flush()
+
+        def add(code, home, away, kick, status):
+            f = Fixture(competition_id=comps[code].id, season="2026", home_team_id=home.id, away_team_id=away.id, kickoff_utc=kick,
+                        match_date=kick.strftime("%Y-%m-%d"), status=status, first_seen_source="football_data_uk", external_ids={},
+                        home_goals=1 if status == "finished" else None, away_goals=1 if status == "finished" else None)
+            s.add(f); s.flush()
+            return f.id
+
+        copy = add("ENG2", h, a, ko, "scheduled")
+        if twin == "reverse":
+            add("ENG3", a, h, ko, "finished")
+        elif twin == "a week earlier":
+            add("ENG3", h, a, ko - timedelta(days=7), "finished")
+        else:
+            add("ENG3", h, a, ko, twin)
+    r = health.compute(include_db_check=False)["components"]["results"]
+    assert (copy in r["wrong_league_copies"]) is not counted
+    assert (r["overdue"] > 0) is counted
+    assert r["state"] == ("DEGRADED" if counted else "HEALTHY")
+    assert ("wrong league" in r["detail"]) is not counted
