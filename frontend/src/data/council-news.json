@@ -17,6 +17,18 @@
  ],
  "meetings": [
   {
+   "at": "2026-12-29T12:50Z",
+   "report": "cycles/2026-12-29-1250-cycle.md",
+   "main": false,
+   "headline": "Prices are in, and one cent stops a bet",
+   "story": "Prices arrived for nine matches in Portugal and Scotland, but no bet fits the rules. Rangers against Dundee came closest: a clear favourite, but the price is 1.14 and Engine B needs at least 1.15. Ten Premier League matches are now open for your own bets.",
+   "next": {
+    "ask": "Will the Rangers price reach 1.15?",
+    "who": "engines",
+    "when": "Before Wednesday 20:45. Engine B looks again when new prices arrive."
+   }
+  },
+  {
    "at": "2026-12-29T06:50Z",
    "report": "cycles/2026-12-29-0650-cycle.md",
    "main": true,
