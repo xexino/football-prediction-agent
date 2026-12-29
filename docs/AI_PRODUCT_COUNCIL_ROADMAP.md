@@ -293,3 +293,5 @@ Earlier items keep their IDs; the council IDs reference them, so no duplicate is
 | 2026-12-28 18:50 cycle: late-results check no longer skips the second of two holiday rounds | IMPLEMENTED | Eight ENG5 results of 28 Dec were never asked for; the duplicate guard now uses `DUP_WINDOW` (36 h) like the rest |
 | 2026-12-28 18:50 cycle: second of two holiday rounds (#126) | VERIFIED | 9 of 9 ENG5 results of 28 Dec in and confirmed by football-data.co.uk |
 | 2026-12-29 00:50 cycle: matches whose sources disagree are asked again and shown in System Health | IMPLEMENTED | Kilmarnock – Dundee and Malaga – Barcelona had no result for 17 days; the deciding rule is unchanged |
+| 2026-12-29 00:50 cycle: matches whose sources disagree are asked again (#127) | VERIFIED | Kilmarnock 3–1 Dundee and Malaga 0–6 Barcelona live since 01:04 UTC; 0 disagreements left |
+| 2026-12-29 06:50 cycle: copies under a wrong league no longer count as late results | IMPLEMENTED | 5 of the 6 "late" matches were copies from 15 Dec; the real matches have their results |

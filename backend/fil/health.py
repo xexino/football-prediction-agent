@@ -10,6 +10,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import func, select
 
 from .db import DataSource, Fixture, JobRun, OddsObservation, session_scope
+from .ingest import DUP_WINDOW
 from .timeutil import iso, utcnow
 
 ORDER = {"HEALTHY": 0, "UNKNOWN": 1, "DEGRADED": 2, "STALE": 3, "FAILED": 4}
@@ -103,6 +104,18 @@ def compute(now: datetime | None = None, include_db_check: bool = True) -> dict:
         overdue_all = s.execute(select(Fixture.id, Fixture.kickoff_utc, Fixture.competition_id).where(
             Fixture.status == "scheduled", Fixture.kickoff_utc < now - timedelta(hours=OVERDUE_H),
             Fixture.kickoff_utc > now - timedelta(days=400))).all()
+        # the same match stored under two leagues: on 2026-12-15 football-data.co.uk listed five matches one division too
+        # high and corrected itself three hours later. The copy in the wrong league can never get a result and hid real
+        # delays behind a STALE alarm for two weeks (council 2026-12-29 06:50). It has a forecast, so it is kept.
+        def _has_result_elsewhere(fid: int) -> bool:
+            f = s.get(Fixture, fid)
+            return s.scalar(select(Fixture.id).where(
+                Fixture.id != f.id, Fixture.competition_id != f.competition_id, Fixture.status == "finished",
+                Fixture.home_team_id == f.home_team_id, Fixture.away_team_id == f.away_team_id,
+                Fixture.kickoff_utc.between(f.kickoff_utc - DUP_WINDOW, f.kickoff_utc + DUP_WINDOW)).limit(1)) is not None
+
+        wrong_league = [r.id for r in overdue_all if _has_result_elsewhere(r.id)]
+        overdue_all = [r for r in overdue_all if r.id not in wrong_league]
         # "unresolved (round complete)": > 72 h old while every other match of its competition within +-3 days has a
         # result -> almost certainly postponed/abandoned and dropped by the source. Shown, but kept out of the stale
         # alarm. The stored status is NOT changed (a guessed 'postponed' would void bets; council 2026-11-25 12:51).
@@ -141,13 +154,15 @@ def compute(now: datetime | None = None, include_db_check: bool = True) -> dict:
                                       "DEGRADED" if overdue or conflicts else "HEALTHY"),
                             "overdue": len(overdue), "overdue_24h": len(very_late),
                             "unresolved_round_complete": unresolved, "unmonitored_backlog": backlog,
-                            "conflicts": list(conflicts),
+                            "conflicts": list(conflicts), "wrong_league_copies": wrong_league,
                             "detail": ((f"{len(overdue)} matches kicked off more than {OVERDUE_H} h ago and still have no verified result "
                                         f"({len(very_late)} older than {OVERDUE_STALE_H} h); lower leagues depend on "
                                         "football-data.co.uk, which publishes with a delay") if overdue else
                                        "no match is still waiting for its first result")
                                       + (f"; {len(unresolved)} older match(es) never got a result although the rest of "
                                          "their round did (probably postponed; not counted as stale)" if unresolved else "")
+                                      + (f"; {len(wrong_league)} match(es) also stored under a wrong league (the source "
+                                         "corrected itself; the real match has its result)" if wrong_league else "")
                                       + (f"; {len(conflicts)} match(es) without a result because the sources disagree on "
                                          "the score" if conflicts else "")
                                       + (f"; unmonitored backlog (no prediction, no bet): "
