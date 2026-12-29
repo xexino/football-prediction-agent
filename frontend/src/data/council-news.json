@@ -17,6 +17,18 @@
  ],
  "meetings": [
   {
+   "at": "2026-12-29T18:50Z",
+   "report": "cycles/2026-12-29-1850-cycle.md",
+   "main": false,
+   "headline": "All healthy, and the football has started",
+   "story": "Every part of the system is healthy and no match is waiting for a late result. No new prices came this afternoon, so there are no new bets. Casa Pia against Famalicão has just started, and Benfica play Sporting later tonight. We will compare both results with our forecasts.",
+   "next": {
+    "ask": "Did our forecasts for Portugal hold up?",
+    "who": "council",
+    "when": "At the next meeting, tonight."
+   }
+  },
+  {
    "at": "2026-12-29T12:50Z",
    "report": "cycles/2026-12-29-1250-cycle.md",
    "main": false,
