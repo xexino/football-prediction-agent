@@ -134,15 +134,22 @@ def compute(now: datetime | None = None, include_db_check: bool = True) -> dict:
             codes = dict(s.execute(select(Competition.id, Competition.code)).all())
             for r in unmonitored:
                 backlog[codes.get(r.competition_id, "?")] = backlog.get(codes.get(r.competition_id, "?"), 0) + 1
-        comps["results"] = {"state": "HEALTHY" if not overdue else ("STALE" if len(very_late) >= OVERDUE_STALE_MIN else "DEGRADED"),
+        # sources disagree on the score: no result until they agree. These were invisible here (council 2026-12-29 00:50)
+        conflicts = s.scalars(select(Fixture.id).where(Fixture.result_conflict.is_(True),
+                                                       Fixture.kickoff_utc > now - timedelta(days=400))).all()
+        comps["results"] = {"state": ("STALE" if len(very_late) >= OVERDUE_STALE_MIN else
+                                      "DEGRADED" if overdue or conflicts else "HEALTHY"),
                             "overdue": len(overdue), "overdue_24h": len(very_late),
                             "unresolved_round_complete": unresolved, "unmonitored_backlog": backlog,
+                            "conflicts": list(conflicts),
                             "detail": ((f"{len(overdue)} matches kicked off more than {OVERDUE_H} h ago and still have no verified result "
                                         f"({len(very_late)} older than {OVERDUE_STALE_H} h); lower leagues depend on "
                                         "football-data.co.uk, which publishes with a delay") if overdue else
-                                       "every match that kicked off more than 3 h ago has a result")
+                                       "no match is still waiting for its first result")
                                       + (f"; {len(unresolved)} older match(es) never got a result although the rest of "
                                          "their round did (probably postponed; not counted as stale)" if unresolved else "")
+                                      + (f"; {len(conflicts)} match(es) without a result because the sources disagree on "
+                                         "the score" if conflicts else "")
                                       + (f"; unmonitored backlog (no prediction, no bet): "
                                          + ", ".join(f"{k} {v}" for k, v in sorted(backlog.items())) if backlog else "")}
         # live data: informational (never critical). Age of the newest live snapshot, labelled honestly.

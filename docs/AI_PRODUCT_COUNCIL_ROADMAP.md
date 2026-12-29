@@ -291,3 +291,5 @@ Earlier items keep their IDs; the council IDs reference them, so no duplicate is
 | 2026-12-28 06:50 cycle: ø, ł, æ in the late-results check (#124) | VERIFIED | Anderlecht – St Truiden 2–2 live at 28 Dec 07:08 |
 | 2026-12-28 12:50 cycle: The Odds API as a second odds source | NOT NOW | 108 of 108 matches in the betting leagues had odds in time since 24 Nov; look again if a match kicks off without odds |
 | 2026-12-28 18:50 cycle: late-results check no longer skips the second of two holiday rounds | IMPLEMENTED | Eight ENG5 results of 28 Dec were never asked for; the duplicate guard now uses `DUP_WINDOW` (36 h) like the rest |
+| 2026-12-28 18:50 cycle: second of two holiday rounds (#126) | VERIFIED | 9 of 9 ENG5 results of 28 Dec in and confirmed by football-data.co.uk |
+| 2026-12-29 00:50 cycle: matches whose sources disagree are asked again and shown in System Health | IMPLEMENTED | Kilmarnock – Dundee and Malaga – Barcelona had no result for 17 days; the deciding rule is unchanged |
