@@ -17,6 +17,18 @@
  ],
  "meetings": [
   {
+   "at": "2026-12-30T18:50Z",
+   "report": "cycles/2026-12-30-1850-cycle.md",
+   "main": false,
+   "headline": "Rangers stay one cent short, so no bets tonight",
+   "story": "The last price check before kick-off is done. Rangers against Dundee stayed at 1.14, just under the 1.15 that Engine B needs, and Engine A found no generous price. The seven matches in Scotland and Portugal are played without a bet. Everything is working.",
+   "next": {
+    "ask": "How good were our forecasts for Scotland?",
+    "who": "council",
+    "when": "At the next meeting, tonight."
+   }
+  },
+  {
    "at": "2026-12-30T12:50Z",
    "report": "cycles/2026-12-30-1250-cycle.md",
    "main": false,
