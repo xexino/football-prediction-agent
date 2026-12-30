@@ -17,6 +17,18 @@
  ],
  "meetings": [
   {
+   "at": "2026-12-30T12:50Z",
+   "report": "cycles/2026-12-30-1250-cycle.md",
+   "main": false,
+   "headline": "No new prices before tonight’s seven matches",
+   "story": "Our price source has sent nothing new since yesterday, so Rangers stay at 1.14 and there are no bets for tonight. Everything is working. Six matches in Scotland and one in Portugal will now test our forecasts.",
+   "next": {
+    "ask": "How good were our forecasts for Scotland?",
+    "who": "council",
+    "when": "At the meeting after tonight’s matches."
+   }
+  },
+  {
    "at": "2026-12-30T06:50Z",
    "report": "cycles/2026-12-30-0650-cycle.md",
    "main": false,
