@@ -17,6 +17,18 @@
  ],
  "meetings": [
   {
+   "at": "2026-12-30T00:50Z",
+   "report": "cycles/2026-12-30-0050-cycle.md",
+   "main": false,
+   "headline": "Benfica as expected, Famalicão held to a draw",
+   "story": "Benfica beat Sporting 3–1, as both engines expected. Famalicão were our favourites at Casa Pia, but it ended 2–2. No bets were placed on either match. Over 81 matches our forecasts are still about as good as the bookmakers’, not better.",
+   "next": {
+    "ask": "Will the Rangers price reach 1.15?",
+    "who": "engines",
+    "when": "Before Wednesday 20:45. Engine B looks again when new prices arrive."
+   }
+  },
+  {
    "at": "2026-12-29T18:50Z",
    "report": "cycles/2026-12-29-1850-cycle.md",
    "main": false,
