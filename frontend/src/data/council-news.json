@@ -17,6 +17,18 @@
  ],
  "meetings": [
   {
+   "at": "2026-12-31T12:50Z",
+   "report": "cycles/2026-12-31-1250-cycle.md",
+   "main": false,
+   "headline": "Every result of the week checked twice",
+   "story": "A second source has now confirmed all 62 results since Tuesday, including every match in Portugal and Scotland. Prices for the weekend are not here yet. They usually come on Friday, which is a holiday this time, so they may be late.",
+   "next": {
+    "ask": "Will the weekend prices arrive in time?",
+    "who": "check",
+    "when": "On Friday. The first Scottish match starts on Saturday at 13:30."
+   }
+  },
+  {
    "at": "2026-12-31T06:50Z",
    "report": "cycles/2026-12-31-0650-cycle.md",
    "main": false,
