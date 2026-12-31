@@ -296,3 +296,4 @@ Earlier items keep their IDs; the council IDs reference them, so no duplicate is
 | 2026-12-29 00:50 cycle: matches whose sources disagree are asked again (#127) | VERIFIED | Kilmarnock 3–1 Dundee and Malaga 0–6 Barcelona live since 01:04 UTC; 0 disagreements left |
 | 2026-12-29 06:50 cycle: copies under a wrong league no longer count as late results | IMPLEMENTED | 5 of the 6 "late" matches were copies from 15 Dec; the real matches have their results |
 | 2026-12-29 06:50 cycle: copies under a wrong league no longer count as late results (#128) | VERIFIED | live since 07:05 UTC: 1 late match (postponed), 5 copies listed separately |
+| 2026-12-31 00:50 cycle: SCO1, bookmakers slightly better than both engines (42 matches, 6 weeks) | WATCH | Engine A minus bookmakers +0.003 to +0.040 log loss; few weeks, three leagues compared; league list is the owner's decision |

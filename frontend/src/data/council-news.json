@@ -17,6 +17,18 @@
  ],
  "meetings": [
   {
+   "at": "2026-12-31T00:50Z",
+   "report": "cycles/2026-12-31-0050-cycle.md",
+   "main": false,
+   "headline": "Three of seven right, and three draws",
+   "story": "Rangers, Celtic and Hibernian won as both engines expected. Three of the seven matches ended in a draw, which no favourite survives. The bookmakers got four right. In Scotland their forecasts are now slightly better than ours, though six weeks is a short time to judge.",
+   "next": {
+    "ask": "Is Scotland still a good league for us?",
+    "who": "check",
+    "when": "After the next Scottish round."
+   }
+  },
+  {
    "at": "2026-12-30T18:50Z",
    "report": "cycles/2026-12-30-1850-cycle.md",
    "main": false,
