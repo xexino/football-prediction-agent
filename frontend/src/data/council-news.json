@@ -17,6 +17,18 @@
  ],
  "meetings": [
   {
+   "at": "2026-12-31T18:50Z",
+   "report": "cycles/2026-12-31-1850-cycle.md",
+   "main": false,
+   "headline": "The last meeting of the year is a quiet one",
+   "story": "No matches in our leagues today, no new prices and no new bets. Everything is working. Scotland starts again on Saturday at 13:30 and Portugal on Saturday evening. The engines will look at those matches when the prices arrive.",
+   "next": {
+    "ask": "Will the weekend prices arrive in time?",
+    "who": "check",
+    "when": "On Friday. The first Scottish match starts on Saturday at 13:30."
+   }
+  },
+  {
    "at": "2026-12-31T12:50Z",
    "report": "cycles/2026-12-31-1250-cycle.md",
    "main": false,
