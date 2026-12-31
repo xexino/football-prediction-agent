@@ -17,6 +17,18 @@
  ],
  "meetings": [
   {
+   "at": "2026-12-31T06:50Z",
+   "report": "cycles/2026-12-31-0650-cycle.md",
+   "main": false,
+   "headline": "A pause before Rangers against Celtic",
+   "story": "No matches in our leagues today or tomorrow. Portugal and Scotland play again from Saturday, with Rangers against Celtic on Sunday. Turkey is on its winter break until mid-January. Prices for the weekend have not come yet, and everything is working.",
+   "next": {
+    "ask": "Which weekend matches fit our betting rules?",
+    "who": "engines",
+    "when": "When the weekend prices arrive."
+   }
+  },
+  {
    "at": "2026-12-31T00:50Z",
    "report": "cycles/2026-12-31-0050-cycle.md",
    "main": false,
