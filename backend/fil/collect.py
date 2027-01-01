@@ -307,7 +307,12 @@ OVERDUE_TSDB_LEAGUE = {"ITA2": "4394", "ENG3": "4396", "ENG4": "4397", "SCO1": "
                        "ESP2": "4400", "AUT1": "4621", "SUI1": "4675", "SWE1": "4347", "NOR1": "4358",
                        # verified 2026-11-30 12:50 by league name on eventspastleague (Japanese J1 League, Romanian
                        # Liga I): league games only, no extra time
-                       "JPN1": "4633", "ROU1": "4691"}
+                       "JPN1": "4633", "ROU1": "4691",
+                       # football-data.org leagues. Its feed stopped on 2027-01-01 at 13:19 UTC and 11 ENG2 matches had no
+                       # result 3 h after kick-off; POR1 was the only betting league without a same-day second source.
+                       # Checked on 2-4 rounds per league: all 170 finished events match our fixtures, and all 159 scores we had agree.
+                       "POR1": "4344", "ENG1": "4328", "ENG2": "4329", "ESP1": "4335", "ITA1": "4332", "GER1": "4331",
+                       "FRA1": "4334", "NED1": "4337"}
 OVERDUE_MAX_CALLS = 8  # day lists + per-fixture searches together, per run
 DAY_LIST_TTL = 12 * 3600
 SEARCH_TTL = 3 * 3600
@@ -354,6 +359,8 @@ SEARCH_NAME_HINTS = {
     "Malmo FF": "Malmö",                                  # SWE1, needed for the search only
     "Vasteras SK": "Västerås",                            # SWE1, needed for the search only
     "Fylde": "AFC Fylde",                                 # ENG5, council cycle 2026-12-28 18:50, search only
+    "Sp Lisbon": "Sporting CP",                           # POR1, council cycle 2027-01-01 18:50 (open Engine B bet)
+    "Sp Braga": "Braga",                                  # POR1; Guimaraes is found through the round list
 }
 
 
@@ -420,6 +427,18 @@ def overdue_events_to_results(events: list[dict], league_id: str, fixtures: list
     return [r for r in out if per_fixture[r[0]] == 1]
 
 
+def round_of(events: list[dict], league_id: str, day: str) -> dict | None:
+    """Round and season of a day list's events, as parameters for eventsround.php. That list is complete on the free key
+    (9-12 matches in one call, checked for nine leagues on 2027-01-01), the day list stops at three. None for cups and
+    play-offs (TheSportsDB numbers them 0 or above 100) and when the events of the day belong to different rounds."""
+    found = {(str(e.get("intRound") or ""), e.get("strSeason") or "") for e in events
+             if str(e.get("idLeague") or "") == league_id and e.get("dateEvent") == day}
+    if len(found) != 1:
+        return None
+    (rnd, season), = found
+    return {"r": rnd, "s": season} if rnd.isdigit() and 1 <= int(rnd) <= 60 and season else None
+
+
 def name_mismatches(events: list[dict], league_id: str, fixtures: list[dict]) -> set[str]:
     """Same league and date, but only ONE of the two teams is recognised. A team plays once a day, so the other one is
     almost surely ours under another name: reported in the job summary, never used as a result. To fix one, check the
@@ -455,8 +474,8 @@ def _known_names(s, team_ids: set[int]) -> tuple[dict[int, set], dict[int, str]]
 
 def collect_overdue_results(now: datetime | None = None) -> dict:
     """For fixtures >3 h past kick-off without a result: TheSportsDB's by-day list per (league, date), cached 12 h
-    because the free key returns only ~3 events; then a per-fixture event search for the rest (open bets first,
-    newest day first). At most OVERDUE_MAX_CALLS network requests per run, stopping at the first rate limit.
+    because the free key returns only ~3 events; then the whole round of those events, which is not capped; then a
+    per-fixture event search for the rest (open bets first, newest day first). At most OVERDUE_MAX_CALLS network requests per run, stopping at the first rate limit.
     Matches (see overdue_events_to_results) are recorded as `thesportsdb` result observations. Settlement then follows the normal rules.
     Known limit: a settled bet is final. If football-data.co.uk later reports a different score, reconcile marks
     a conflict and logs an ERROR; the bet is not reversed."""
@@ -580,6 +599,14 @@ def collect_overdue_results(now: datetime | None = None) -> dict:
             ok = False
             break
         take(res, code, by_pair[(code, day)])
+        rnd = round_of(res[0], OVERDUE_TSDB_LEAGUE[code], day)
+        if rnd is None or all(f["id"] in done for f in by_pair[(code, day)]):
+            continue
+        res = ask("eventsround.php", {"id": OVERDUE_TSDB_LEAGUE[code], **rnd}, day_ttl(day))
+        if res is None:
+            ok = False
+            break
+        take(res, code, [f for c, d in order if c == code for f in by_pair[(c, d)]])  # a round spans several days
     # 3) per-fixture search for what the capped lists did not contain, newest day first
     for code, day, fx in (sorted((t for t in items if t[2]["id"] not in done and not t[2]["bet"]), key=newest) if ok else []):
         if not search(code, day, fx):

@@ -17,6 +17,18 @@
  ],
  "meetings": [
   {
+   "at": "2027-01-01T18:50Z",
+   "report": "cycles/2027-01-01-1850-cycle.md",
+   "main": true,
+   "headline": "Our main source of results stopped today",
+   "story": "Since early afternoon our main source has sent no new scores. Portugal had no same-day backup, so the bet on Sporting could have stayed open for days. Now Portugal and seven other leagues have a backup, and it reads a whole round at once.",
+   "next": {
+    "ask": "Will Falkirk, Hearts and Sporting win?",
+    "who": "check",
+    "when": "On Saturday: two matches at 16:00 and one at 21:30."
+   }
+  },
+  {
    "at": "2027-01-01T12:50Z",
    "report": "cycles/2027-01-01-1250-cycle.md",
    "main": false,
