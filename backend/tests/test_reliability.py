@@ -1661,6 +1661,85 @@ def test_overdue_fallback_recognises_teams_by_their_thesportsdb_name(db, monkeyp
     assert out["still_overdue"] == 0
 
 
+def _overdue_round(monkeypatch, code, league, matches, listed=3, hours=30, rnd="25", answer_round=True):
+    """`matches`: our home, our away, TheSportsDB home, away, score. TheSportsDB's day list shows only the first `listed`."""
+    from fil import collect
+    from fil.db import Competition, Fixture, Team, session_scope
+    from fil.timeutil import utcnow
+    from sqlalchemy import select
+
+    ko = utcnow().replace(minute=0, second=0, microsecond=0) - timedelta(hours=hours)
+    day, want, calls = ko.strftime("%Y-%m-%d"), {}, []
+    with session_scope() as s:
+        comp = s.scalar(select(Competition).where(Competition.code == code))
+        for home, away, _, _, score in matches:
+            h, a = Team(name=home, country="x"), Team(name=away, country="x")
+            s.add_all([h, a]); s.flush()
+            f = Fixture(competition_id=comp.id, season="2026", home_team_id=h.id, away_team_id=a.id, kickoff_utc=ko,
+                        match_date=day, neutral=False, status="scheduled", first_seen_source="football_data_org", external_ids={})
+            s.add(f); s.flush()
+            want[f.id] = score
+    events = [_ev(home=th, away=ta, hg=str(hg), ag=str(ag), league=league, day=day, intRound=rnd, strSeason="2026-2027")
+              for _, _, th, ta, (hg, ag) in matches]
+
+    def fake(endpoint, params, ttl=None):
+        tsdb.last_from_cache = False
+        calls.append((endpoint, params))
+        if endpoint == "eventsday.php":
+            return events[:listed], "u", utcnow()
+        if endpoint == "eventsround.php" and answer_round:
+            return events, "u", utcnow()
+        return [], "u", utcnow()
+
+    tsdb = collect.provider("thesportsdb")
+    monkeypatch.setattr(tsdb, "_events", fake)
+    monkeypatch.setattr(collect, "provider", lambda k: tsdb)
+    out = collect.collect_overdue_results()
+    with session_scope() as s:
+        got = {i: (s.get(Fixture, i).home_goals, s.get(Fixture, i).away_goals) for i in want}
+    return out, got, want, calls
+
+
+POR1_REAL = [  # real round 15 and 16 events, checked 2027-01-01
+    ("Sp Lisbon", "Estoril", "Sporting CP", "Estoril Praia", (3, 1)),
+    ("Sp Braga", "Academico Viseu", "Braga", "Académico de Viseu", (3, 2)),
+    ("Guimaraes", "Alverca", "Vitória de Guimarães", "Alverca", (2, 1))]
+
+
+def test_portuguese_results_have_a_second_source(db, monkeypatch):
+    """Council 2027-01-01 18:50: football-data.org stopped updating; POR1 was the only betting league without a same-day
+    second source, so an open bet there would have waited days for football-data.co.uk."""
+    from fil.collect import search_name
+
+    out, got, want, calls = _overdue_round(monkeypatch, "POR1", "4344", POR1_REAL)
+    assert got == want and out["still_overdue"] == 0
+    assert [c[0] for c in calls] == ["eventsday.php"]           # everything was in the day list: no further call
+    # an open bet is searched directly; "Sp Lisbon" found nothing on the real service, "Sporting CP" did
+    assert search_name("Sp Lisbon") == "Sporting CP" and search_name("Sp Braga") == "Braga"
+
+
+def test_overdue_fallback_reads_the_whole_round(db, monkeypatch):
+    """The day list stops at 3 events, so 11 late ENG2 matches needed up to 9 calls, more than the budget of a run."""
+    teams = [(f"Club{i} Town", f"Guest{i} Rovers", f"Club{i} Town", f"Guest{i} Rovers", (i % 4, 1)) for i in range(11)]
+    out, got, want, calls = _overdue_round(monkeypatch, "ENG2", "4329", teams)
+    assert got == want and out["still_overdue"] == 0
+    assert [c[0] for c in calls] == ["eventsday.php", "eventsround.php"] and out["asked"] == 2
+    assert calls[1][1] == {"id": "4329", "r": "25", "s": "2026-2027"}
+
+
+def test_round_list_is_only_used_for_league_rounds(db, monkeypatch):
+    from fil.collect import round_of
+
+    teams = [(f"Alfa{i} Town", f"Beta{i} Rovers", f"Alfa{i} Town", f"Beta{i} Rovers", (1, 0)) for i in range(5)]
+    _, _, _, calls = _overdue_round(monkeypatch, "ENG2", "4329", teams, rnd="200")   # play-off: extra time is possible
+    assert "eventsround.php" not in [c[0] for c in calls]
+    ev = lambda r, **k: _ev(league="4329", day="2027-01-01", intRound=r, strSeason="2026-2027", **k)  # noqa: E731
+    assert round_of([ev("25"), ev("25")], "4329", "2027-01-01") == {"r": "25", "s": "2026-2027"}
+    assert round_of([ev("25"), ev("19")], "4329", "2027-01-01") is None     # a postponed match of another round
+    assert round_of([ev("25")], "4328", "2027-01-01") is None and round_of([], "4329", "2027-01-01") is None
+    assert round_of([ev("0")], "4329", "2027-01-01") is None and round_of([ev(None)], "4329", "2027-01-01") is None
+
+
 REAL_SPELLINGS = [  # our home, our away, TheSportsDB home, away, league, day, score: real events, checked 2026-12-28
     ("Anderlecht", "St Truiden", "Anderlecht", "Sint-Truiden", "4338", "2026-12-27", (2, 2)),
     ("A. Lustenau", "Hartberg", "Austria Lustenau", "TSV Hartberg", "4621", "2026-12-11", (0, 5)),
