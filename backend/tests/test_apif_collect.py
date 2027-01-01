@@ -331,3 +331,23 @@ def test_live_marks_the_account_blocked(keyed, monkeypatch):
     with pytest.raises(ProviderError, match="account refused"):
         live.APIFootballLive()._get("/fixtures", {"live": "all"})
     assert blocked_until() is not None
+
+
+def test_a_refusal_makes_the_live_run_save_the_database(keyed):
+    """Production 2026-12-31: live runs got the refusal but made no new records, so the database was not saved, the
+    breaker was forgotten and the next live run asked again (10 requests instead of one)."""
+    import json
+
+    from fil.apif_collect import BLOCK_BACKOFF, mark_blocked
+    from fil.collect import register_all
+    from fil.config import settings
+    from fil.integrity import guard_replace, manifest
+
+    register_all()
+    mark_blocked("live /fixtures: access: suspended", NOW)
+    first = manifest()
+    assert manifest() == first  # nothing new: the live run still skips the upload
+    mark_blocked("live /fixtures: access: suspended", NOW + BLOCK_BACKOFF)
+    second = manifest()
+    assert second != first  # the workflow compares the two manifests and uploads the database when they differ
+    assert guard_replace(str(settings.db_path), json.dumps(first))[0]  # and the guard accepts it

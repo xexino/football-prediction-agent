@@ -17,6 +17,18 @@
  ],
  "meetings": [
   {
+   "at": "2027-01-01T00:50Z",
+   "report": "cycles/2027-01-01-0050-cycle.md",
+   "main": true,
+   "headline": "The new year starts with three weekend bets",
+   "story": "The weekend prices came on New Year’s Eve. Engine B backs Hearts and Sporting, two clear favourites. Engine A backs Falkirk, because it gives them a better chance than the bookmakers do. We also fixed a small fault: we were asking a suspended data service too often.",
+   "next": {
+    "ask": "Will Falkirk, Hearts and Sporting win?",
+    "who": "check",
+    "when": "On Saturday: two matches at 16:00 and one at 21:30."
+   }
+  },
+  {
    "at": "2026-12-31T18:50Z",
    "report": "cycles/2026-12-31-1850-cycle.md",
    "main": false,
