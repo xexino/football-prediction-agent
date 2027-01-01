@@ -30,6 +30,10 @@ def manifest(db_path: Path | str | None = None) -> dict:
         # change signals (not shrink-guarded): a live run that only records results must still be persisted
         m["finished_fixtures"] = con.execute("SELECT COUNT(*) FROM fixtures WHERE status='finished'").fetchone()[0]
         m["result_observations"] = con.execute("SELECT COUNT(*) FROM result_observations").fetchone()[0]
+        # a refusal by API-Football must be remembered: without it every live run asks the suspended account again
+        # (10 requests on 2026-12-31 instead of one a day)
+        row = con.execute("SELECT json_extract(quota_info, '$.account_blocked.at') FROM data_sources WHERE key='api_football'").fetchone()
+        m["account_blocked_at"] = row[0] if row else None
         return m
     finally:
         con.close()
