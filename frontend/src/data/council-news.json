@@ -17,6 +17,18 @@
  ],
  "meetings": [
   {
+   "at": "2027-01-01T06:50Z",
+   "report": "cycles/2027-01-01-0650-cycle.md",
+   "main": false,
+   "headline": "Three bets in place, waiting for Saturday",
+   "story": "Nothing changed overnight. The bets on Falkirk, Hearts and Sporting are in place, the kick-off times are the same and no newer prices have come in. No match in our leagues is played today.",
+   "next": {
+    "ask": "Will Falkirk, Hearts and Sporting win?",
+    "who": "check",
+    "when": "On Saturday: two matches at 16:00 and one at 21:30."
+   }
+  },
+  {
    "at": "2027-01-01T00:50Z",
    "report": "cycles/2027-01-01-0050-cycle.md",
    "main": true,
