@@ -17,6 +17,18 @@
  ],
  "meetings": [
   {
+   "at": "2027-01-01T12:50Z",
+   "report": "cycles/2027-01-01-1250-cycle.md",
+   "main": false,
+   "headline": "England plays today, our bets wait for Saturday",
+   "story": "England has 32 matches today, and both engines have a forecast for every one. They place no bets there: they bet only in Portugal, Scotland and Turkey. The three bets on Falkirk, Hearts and Sporting are unchanged. This afternoon we find out if last night’s repair works.",
+   "next": {
+    "ask": "Does last night’s repair hold?",
+    "who": "check",
+    "when": "At the next meeting, this evening."
+   }
+  },
+  {
    "at": "2027-01-01T06:50Z",
    "report": "cycles/2027-01-01-0650-cycle.md",
    "main": false,
