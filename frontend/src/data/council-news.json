@@ -17,6 +17,18 @@
  ],
  "meetings": [
   {
+   "at": "2027-01-02T00:50Z",
+   "report": "cycles/2027-01-02-0050-cycle.md",
+   "main": false,
+   "headline": "The backup works, and today our bets are played",
+   "story": "Our main source of results is still silent, but the backup brought in 30 of the 32 English results from New Year’s Day, including Leeds 3–1 Everton. Today Falkirk and Hearts play at 16:00 and Sporting at 21:30.",
+   "next": {
+    "ask": "Will Falkirk, Hearts and Sporting win?",
+    "who": "check",
+    "when": "Falkirk and Hearts at this evening’s meeting, Sporting tomorrow."
+   }
+  },
+  {
    "at": "2027-01-01T18:50Z",
    "report": "cycles/2027-01-01-1850-cycle.md",
    "main": true,
