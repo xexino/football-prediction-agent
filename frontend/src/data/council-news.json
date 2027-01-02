@@ -17,6 +17,18 @@
  ],
  "meetings": [
   {
+   "at": "2027-01-02T06:50Z",
+   "report": "cycles/2027-01-02-0650-cycle.md",
+   "main": true,
+   "headline": "Postponed match? The bet is now refunded",
+   "story": "In Scotland and Turkey, a bet on a postponed match would have stayed open forever. Now it is refunded after 48 hours, as our rules promise. Postponed matches that get a new date will also be forecast again. Our main source of results is working again too.",
+   "next": {
+    "ask": "Will Falkirk, Hearts and Sporting win?",
+    "who": "check",
+    "when": "Falkirk and Hearts at this evening’s meeting, Sporting tomorrow."
+   }
+  },
+  {
    "at": "2027-01-02T00:50Z",
    "report": "cycles/2027-01-02-0050-cycle.md",
    "main": false,

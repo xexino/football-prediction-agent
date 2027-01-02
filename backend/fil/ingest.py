@@ -22,6 +22,7 @@ from .timeutil import utcnow
 
 PRIMARY_SOURCES = {"football_data_uk", "intl_results"}  # authoritative for team naming
 DUP_WINDOW = timedelta(hours=36)
+NOT_PLAYED_AFTER = timedelta(hours=48)  # the published rule: a bet is refunded when its match is not played within 48 hours
 
 
 def ensure_competitions() -> None:
@@ -84,6 +85,35 @@ class Ingestor:
                 self.stats["result_observations"] += 1
                 reconcile(self.s, fx)
             fx.updated_at = utcnow()
+        elif rec.status == "scheduled" and fx.status == "postponed" and self._has_new_date(fx, rec):
+            fx.status = "scheduled"
+            self.stats["rearranged"] += 1
+            log("INFO", "ingest", f"fixture {fx.id} was postponed and now has a new date: {fx.kickoff_utc:%Y-%m-%d %H:%M} UTC")
+
+    def _has_new_date(self, fx: "Fixture", rec: MatchRecord) -> bool:
+        """The source that reported the postponement lists the match again, in the future, and the fixture already has that
+        kick-off. Without this a rearranged match stayed 'postponed' and got no forecast: only 'scheduled' ones do (Den
+        Haag - Excelsior, council 2027-01-02 06:50). Another source that merely missed the postponement does not count."""
+        if min(rec.kickoff_utc, fx.kickoff_utc) <= utcnow() or abs(rec.kickoff_utc - fx.kickoff_utc) > timedelta(hours=1):
+            return False
+        return self.s.scalar(select(ResultObservation.id).where(
+            ResultObservation.fixture_id == fx.id, ResultObservation.source == self.source,
+            ResultObservation.status == "postponed").limit(1)) is not None
+
+    def _close_relisted(self, earlier: list["Fixture"], rec: MatchRecord) -> None:
+        """football-data.co.uk never says 'postponed': it lists the match again on the new date, which makes a second
+        fixture. The first one stayed 'scheduled' for ever, and a bet on it would never have been refunded (Dunfermline -
+        Morton, 21 Nov and 15 Dec; council 2027-01-02 06:50). The second listing is the source's report."""
+        for f in earlier:
+            if (f.status == "scheduled" and f.home_goals is None and f.season == rec.season
+                    and f.kickoff_utc < min(rec.kickoff_utc, utcnow()) - NOT_PLAYED_AFTER):
+                self.s.add(ResultObservation(fixture_id=f.id, source=self.source, status="postponed",
+                                             retrieved_at=rec.retrieved_at or utcnow()))
+                self.s.flush()
+                reconcile(self.s, f)
+                self.stats["relisted"] += 1
+                log("INFO", "ingest", f"fixture {f.id} was not played on {f.kickoff_utc:%Y-%m-%d}: {self.source} lists it "
+                                      f"again for {rec.kickoff_utc:%Y-%m-%d}")
 
     def _index(self, comp_id: int) -> dict:
         if comp_id not in self._fx_index:
@@ -166,6 +196,8 @@ class Ingestor:
                 break
         now = utcnow()
         if fx is None:
+            if primary:
+                self._close_relisted(idx[(h, a)], rec)
             fx = Fixture(competition_id=comp_id, season=rec.season, home_team_id=h, away_team_id=a,
                          kickoff_utc=rec.kickoff_utc, match_date=rec.kickoff_utc.strftime("%Y-%m-%d"),
                          neutral=rec.neutral, status="scheduled", first_seen_source=self.source,

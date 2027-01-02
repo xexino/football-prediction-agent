@@ -319,6 +319,7 @@ SEARCH_TTL = 3 * 3600
 OVERDUE_AFTER = timedelta(hours=3)
 OVERDUE_LOOKBACK = timedelta(days=7)
 FINAL_STATUSES = {"FT", "Match Finished"}  # explicit full time only: never a stuck live score, never HT/2H/AET/PST
+OFF_STATUSES = {"PST": "postponed", "Postponed": "postponed", "CANC": "cancelled", "ABD": "abandoned"}
 
 
 # football-data.co.uk abbreviations vs TheSportsDB full names; used ONLY by the fallback matcher (changing
@@ -427,6 +428,22 @@ def overdue_events_to_results(events: list[dict], league_id: str, fixtures: list
     return [r for r in out if per_fixture[r[0]] == 1]
 
 
+def overdue_events_not_played(events: list[dict], league_id: str, fixtures: list[dict]) -> list[tuple[int, str]]:
+    """(fixture_id, status) for late matches that TheSportsDB still marks as postponed, cancelled or abandoned 48 h after
+    kick-off. Not earlier: it kept 'postponed' until the day a rearranged match was played (Vallecano - Ath Bilbao and
+    AmaZulu - Milford, both 9 Dec 2026). Same strict matching as for results."""
+    out = []
+    for e in events:
+        status = OFF_STATUSES.get(e.get("strStatus") or "")
+        if status is None or str(e.get("idLeague") or "") != league_id:
+            continue
+        hits = [f for f in fixtures if f.get("not_played_48h") and f["date"] == (e.get("dateEvent") or "")
+                and _same_team(e.get("strHomeTeam"), f["home_names"]) and _same_team(e.get("strAwayTeam"), f["away_names"])]
+        if len(hits) == 1:
+            out.append((hits[0]["id"], status))
+    return out
+
+
 def round_of(events: list[dict], league_id: str, day: str) -> dict | None:
     """Round and season of a day list's events, as parameters for eventsround.php. That list is complete on the free key
     (9-12 matches in one call, checked for nine leagues on 2027-01-01), the day list stops at three. None for cups and
@@ -475,12 +492,15 @@ def _known_names(s, team_ids: set[int]) -> tuple[dict[int, set], dict[int, str]]
 def collect_overdue_results(now: datetime | None = None) -> dict:
     """For fixtures >3 h past kick-off without a result: TheSportsDB's by-day list per (league, date), cached 12 h
     because the free key returns only ~3 events; then the whole round of those events, which is not capped; then a
-    per-fixture event search for the rest (open bets first, newest day first). At most OVERDUE_MAX_CALLS network requests per run, stopping at the first rate limit.
-    Matches (see overdue_events_to_results) are recorded as `thesportsdb` result observations. Settlement then follows the normal rules.
+    per-fixture event search for the rest (open bets first, newest day first). At most OVERDUE_MAX_CALLS network requests
+    per run, stopping at the first rate limit.
+    Matches (see overdue_events_to_results) are recorded as `thesportsdb` result observations, and so are matches still
+    marked as not played after 48 h (see overdue_events_not_played). Settlement then follows the normal rules.
     Known limit: a settled bet is final. If football-data.co.uk later reports a different score, reconcile marks
     a conflict and logs an ERROR; the bet is not reversed."""
     from .db import Competition, Fixture, ResultObservation, VirtualBet, session_scope
-    from .ingest import DUP_WINDOW, reconcile
+    from .catalog import BY_CODE
+    from .ingest import DUP_WINDOW, NOT_PLAYED_AFTER, reconcile
     from sqlalchemy import select
     from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
@@ -516,7 +536,10 @@ def collect_overdue_results(now: datetime | None = None) -> dict:
             d = f.kickoff_utc.strftime("%Y-%m-%d")
             by_pair.setdefault((codes[f.competition_id], d), []).append(
                 dict(id=f.id, date=d, home_names=names[f.home_team_id], away_names=names[f.away_team_id], bet=f.id in bet_fx,
-                     home_query=canonical[f.home_team_id]))
+                     home_query=canonical[f.home_team_id],
+                     # football-data.org reports postponements itself, with the new date
+                     not_played_48h=(f.kickoff_utc < now - NOT_PLAYED_AFTER
+                                     and "fdorg" not in BY_CODE[codes[f.competition_id]]["sources"])))
     order = sorted(by_pair, key=lambda k: (not any(x["bet"] for x in by_pair[k]), [-ord(ch) for ch in k[1]], k[0]))
     out = {"overdue_fixtures": sum(len(v) for v in by_pair.values()), "pairs": len(order), "asked": 0,
            "results_found": 0, "errors": []}
@@ -546,8 +569,23 @@ def collect_overdue_results(now: datetime | None = None) -> dict:
                     log("INFO", "collect", f"overdue result from TheSportsDB (single source until football-data.co.uk "
                                            f"publishes): fixture {fid} {hg}-{ag}")
 
+    def record_not_played(found: list[tuple[int, str]], ts) -> None:
+        with session_scope() as s:
+            for fid, status in found:
+                if fid in done:
+                    continue
+                done.add(fid)
+                s.add(ResultObservation(fixture_id=fid, source=tsdb.key, status=status, retrieved_at=ts or utcnow()))
+                s.flush()
+                f = s.get(Fixture, fid)
+                reconcile(s, f)
+                f.updated_at = utcnow()
+                out["not_played"] = out.get("not_played", 0) + 1
+                log("INFO", "collect", f"TheSportsDB reports fixture {fid} as {status}, 48 h after kick-off")
+
     def take(res, code: str, fixtures: list[dict]) -> None:
         record(overdue_events_to_results(res[0], OVERDUE_TSDB_LEAGUE[code], fixtures), res[1])
+        record_not_played(overdue_events_not_played(res[0], OVERDUE_TSDB_LEAGUE[code], fixtures), res[1])
         if odd := name_mismatches(res[0], OVERDUE_TSDB_LEAGUE[code], fixtures):
             out["name_mismatch"] = sorted(odd | set(out.get("name_mismatch", [])))
 
