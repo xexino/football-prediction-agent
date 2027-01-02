@@ -17,6 +17,18 @@
  ],
  "meetings": [
   {
+   "at": "2027-01-02T18:50Z",
+   "report": "cycles/2027-01-02-1850-cycle.md",
+   "main": false,
+   "headline": "Falkirk and Hearts both lose",
+   "story": "Falkirk lost 0–2 to Hibernian and Hearts lost 1–2 to Kilmarnock, so both afternoon bets are lost. Hearts surprised the bookmakers too. In Scotland, the bookmakers have been slightly better than both our engines so far. Sporting still play tonight.",
+   "next": {
+    "ask": "Will Sporting win tonight?",
+    "who": "check",
+    "when": "At tonight’s meeting, around 01:50."
+   }
+  },
+  {
    "at": "2027-01-02T12:50Z",
    "report": "cycles/2027-01-02-1250-cycle.md",
    "main": false,
