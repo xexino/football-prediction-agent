@@ -302,3 +302,5 @@ Earlier items keep their IDs; the council IDs reference them, so no duplicate is
 | 2027-01-01 18:50 cycle: same-day backup for results in the eight football-data.org leagues (#142) | VERIFIED | 30 of 32 results of 1 Jan came from TheSportsDB while football-data.org stood still, including all 12 ENG2 matches and Leeds – Everton |
 | 2027-01-02 06:50 cycle: bets on postponed matches in SCO1 and TUR1 are refunded after 48 h, as the published rule says | IMPLEMENTED | no source reported postponements there and the old entry stayed "scheduled"; no bet affected so far |
 | 2027-01-02 06:50 cycle: a postponed match with a new date is "scheduled" again | IMPLEMENTED | Den Haag - Excelsior (5 Feb) would have had no forecast; to verify after the daily run of 3 Jan |
+| 2027-01-01 00:50 cycle: a live run that learns of the API-Football refusal saves the 24-hour pause (#139) | VERIFIED | 2 Jan 15:48 UTC: a live run was the first to ask; no request in the later runs |
+| SCO1: bookmakers slightly better than both engines | WATCH | 2 Jan, 46 matches: log loss A 0.919, B 0.949, bookmakers 0.899; A minus bookmakers +0.003 to +0.034 |
