@@ -1740,6 +1740,121 @@ def test_round_list_is_only_used_for_league_rounds(db, monkeypatch):
     assert round_of([ev("0")], "4329", "2027-01-01") is None and round_of([ev(None)], "4329", "2027-01-01") is None
 
 
+# --- postponed matches (council 2027-01-02 06:50) ---------------------------------------------------------------------
+def _rec(source_season="2026/27", home="Hearts", away="Kilmarnock", ko=None, status="scheduled", hg=None, ag=None, comp="SCO1", ext=None):
+    from fil.providers.footballdata_uk import MatchRecord
+    from fil.timeutil import utcnow
+
+    return MatchRecord(comp_code=comp, season=source_season, home=home, away=away, kickoff_utc=ko, country="x", status=status,
+                       home_goals=hg, away_goals=ag, odds=[], retrieved_at=utcnow(), source_url="test://", external_id=ext)
+
+
+def _fixtures():
+    from fil.db import Fixture, session_scope
+    from sqlalchemy import select
+
+    with session_scope() as s:
+        return [(f.id, f.status, f.kickoff_utc) for f in s.scalars(select(Fixture).order_by(Fixture.kickoff_utc))]
+
+
+def _open_engine_b_bet(fid, ko):
+    from fil.db import EBBet, EBModelVersion, EBPrediction, session_scope
+    from fil.engine_b.betting import _tx, ensure_bankroll
+
+    with session_scope() as s:
+        ensure_bankroll(s)
+        mv = EBModelVersion(name="eb-test", version="0", description="", params={}, features=[])
+        s.add(mv); s.flush()
+        made = ko - timedelta(days=1)
+        p = EBPrediction(fixture_id=fid, model_version_id=mv.id, created_at=made, kickoff_utc=ko, data_cutoff=made, revision=0,
+                         markets={}, score_matrix=[], features={}, confidence=60, data_quality=80, unavailable={}, report={},
+                         inputs_hash="x")
+        s.add(p); s.flush()
+        b = EBBet(prediction_id=p.id, fixture_id=fid, model_version_id=mv.id, mode="prematch", market="1X2", selection="home",
+                  price=1.33, bookmaker="B365", stake=10.0, model_prob=0.73, market_prob=0.72, ev=0.0, reason="t",
+                  data_quality=80, created_at=made, kickoff_utc=ko)
+        s.add(b); s.flush()
+        _tx(s, "stake", -10.0, b.id, "t")
+        return b.id
+
+
+def test_a_rearranged_match_is_scheduled_again(db):
+    """Den Haag - Excelsior moved from 6 December to 5 February and stayed 'postponed': no engine would ever forecast it."""
+    from fil.ingest import ingest_records
+    from fil.timeutil import utcnow
+
+    old, new = utcnow() + timedelta(hours=5), utcnow() + timedelta(days=30)
+    m = dict(home="Den Haag", away="Excelsior", comp="NED1", ext="558810")
+    ingest_records([_rec(ko=old, **m)], "football_data_org")
+    ingest_records([_rec(ko=old, status="postponed", **m)], "football_data_org")
+    # another source that has not heard of the postponement does not undo it
+    ingest_records([_rec(ko=old, home="Den Haag", away="Excelsior", comp="NED1")], "football_data_uk")
+    assert [x[1] for x in _fixtures()] == ["postponed"]
+    ingest_records([_rec(ko=new, **m)], "football_data_org")
+    assert [x[1:] for x in _fixtures()] == [("scheduled", new)]
+    ingest_records([_rec(ko=new, status="postponed", **m)], "football_data_org")     # and it can be postponed again
+    assert [x[1] for x in _fixtures()] == ["postponed"]
+
+
+def test_a_match_listed_again_closes_the_first_listing(db):
+    """Dunfermline - Morton: not played on 21 November, listed again for 15 December. The first entry stayed 'scheduled'."""
+    from fil.ingest import ingest_records
+    from fil.timeutil import utcnow
+
+    first, again = utcnow() - timedelta(days=20), utcnow() + timedelta(days=4)
+    ingest_records([_rec(ko=first)], "football_data_uk")
+    ingest_records([_rec(ko=again)], "football_data_uk")
+    assert [x[1] for x in _fixtures()] == ["postponed", "scheduled"]
+
+
+def test_the_second_meeting_of_a_season_does_not_touch_the_first(db):
+    from fil.ingest import ingest_records
+    from fil.timeutil import utcnow
+
+    first, again = utcnow() - timedelta(days=90), utcnow() + timedelta(days=4)
+    ingest_records([_rec(ko=first, status="finished", hg=2, ag=0)], "football_data_uk")
+    ingest_records([_rec(ko=again)], "football_data_uk")
+    assert [x[1] for x in _fixtures()] == ["finished", "scheduled"]
+    # a match without a result for less than 48 hours is only late
+    a = dict(home="Falkirk", away="Hibernian")
+    ingest_records([_rec(ko=utcnow() - timedelta(hours=47), **a)], "football_data_uk")
+    ingest_records([_rec(ko=again, **a)], "football_data_uk")
+    assert sorted(x[1] for x in _fixtures()) == ["finished", "scheduled", "scheduled", "scheduled"]
+
+
+@pytest.mark.parametrize("hours,code,league,expected", [
+    (49, "SCO1", "4330", "void"), (49, "TUR1", "4339", "void"),
+    (30, "SCO1", "4330", "pending"),          # may still be played within 48 hours
+    (49, "POR1", "4344", "pending")])         # football-data.org reports postponements there, with the new date
+def test_bets_on_a_postponed_match_are_refunded(db, monkeypatch, hours, code, league, expected):
+    """The published rule: refunded when a source reports the match postponed and it is not played within 48 hours. In
+    Scotland and Turkey no source did, so the bet would have stayed open for ever."""
+    from fil import collect
+    from fil.db import EBBankrollTransaction, EBBet, session_scope
+    from fil.engine_b import betting as eb
+    from fil.ingest import ingest_records
+    from fil.timeutil import utcnow
+    from sqlalchemy import select
+
+    ko = utcnow().replace(minute=0, second=0, microsecond=0) - timedelta(hours=hours)
+    ingest_records([_rec(ko=ko, comp=code)], "football_data_uk")
+    fid = _fixtures()[0][0]
+    bet = _open_engine_b_bet(fid, ko)
+    ev = _ev(home="Heart of Midlothian", away="Kilmarnock", hg=None, ag=None, status="PST", league=league,
+             day=ko.strftime("%Y-%m-%d"), strPostponed="no")
+    tsdb = collect.provider("thesportsdb")
+    monkeypatch.setattr(tsdb, "_events", lambda *a, **k: ([ev], "u", utcnow()))
+    monkeypatch.setattr(collect, "provider", lambda k: tsdb)
+    out = collect.collect_overdue_results()
+    eb.settle_pending()
+    with session_scope() as s:
+        b = s.get(EBBet, bet)
+        assert b.status == expected and out.get("not_played", 0) == (expected == "void")
+        if expected == "void":
+            assert b.payout == b.stake and b.profit == 0
+            assert s.scalars(select(EBBankrollTransaction).order_by(EBBankrollTransaction.id.desc())).first().tx_type == "refund"
+
+
 REAL_SPELLINGS = [  # our home, our away, TheSportsDB home, away, league, day, score: real events, checked 2026-12-28
     ("Anderlecht", "St Truiden", "Anderlecht", "Sint-Truiden", "4338", "2026-12-27", (2, 2)),
     ("A. Lustenau", "Hartberg", "Austria Lustenau", "TSV Hartberg", "4621", "2026-12-11", (0, 5)),
