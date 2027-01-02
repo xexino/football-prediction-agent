@@ -17,6 +17,18 @@
  ],
  "meetings": [
   {
+   "at": "2027-01-02T12:50Z",
+   "report": "cycles/2027-01-02-1250-cycle.md",
+   "main": false,
+   "headline": "All set for this afternoon’s bets",
+   "story": "A quiet meeting. Nothing is broken, and none of the three matches we bet on is postponed. Falkirk and Hearts play at 16:00, and Sporting at 21:30. Our main source of results is following today’s matches normally.",
+   "next": {
+    "ask": "Will Falkirk, Hearts and Sporting win?",
+    "who": "check",
+    "when": "Falkirk and Hearts at this evening’s meeting, Sporting tomorrow."
+   }
+  },
+  {
    "at": "2027-01-02T06:50Z",
    "report": "cycles/2027-01-02-0650-cycle.md",
    "main": true,
